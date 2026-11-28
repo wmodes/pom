@@ -94,7 +94,7 @@ Everything that can differ between runs and change the result. The value given i
 
 ### Measurement
 
-33. **Audio slices: October 26 live room, minutes 61 to 76; and 15 minutes of the November 11 live room (minutes to be chosen)**
+33. **Audio slices: October 26 live room, minutes 61 to 76; November 11 live room, minutes 64 to 79**
     The recordings every contestant hears. Every run is made once on each slice.
 34. **Reference: `large-v3-turbo` with `-mc 0`**
     The transcript, with a time for every word, that every contestant is scored against; a model, not a person.
@@ -168,7 +168,9 @@ Telegraphic, each run on both slices. "Control" = every variable at its control 
 - **Afterwards:** the results tables go in this document; Wes is emailed, numbers only. Decided 2026-11-28.
 - **The doc decides.** Anything this document does not answer is a question for Wes, not a rule to improvise.
 - **November 11 slice:** the `.m4a` converted to 16 kHz mono; the whole file read once by the reference model with the October 26 command;
-  the 15 minutes with the most reference words are the slice.
+  the 15 whole minutes inside the recording with the most sentence ends are the slice (`pick_slice.py --by sentences`): minutes 64 to
+  79, whose own reference has 1,989 words and 87 sentence ends (October 26's: 2,239 and 126). The 15 minutes with the most words (19 to
+  34) were tried first, but their reference has 4 sentence ends in 2,050 words, which leaves nothing for the sentence measures (2 and 7).
 
 ## Measures
 

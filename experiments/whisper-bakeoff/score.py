@@ -42,9 +42,9 @@ def normal(word: str) -> str:
     return re.sub(r"[^a-z0-9']", "", word.lower().replace("’", "'")).strip("'")
 
 
-def reference_words(limit_seconds: float):
-    """[(word, start, end, ends_sentence, begins_utterance)] from the reference's tokens, up to `limit_seconds` of audio."""
-    data = json.loads(REFERENCE.read_text(encoding="utf-8"))
+def reference_words(limit_seconds: float, reference: Path = None):
+    """[(word, start, end, ends_sentence, begins_utterance)] from a reference's tokens (phase 1's, unless given), up to `limit_seconds` of audio."""
+    data = json.loads((reference or REFERENCE).read_text(encoding="utf-8"))
     words = []                                             # [raw text, start, end]
     for segment in data["transcription"]:
         for token in segment["tokens"]:

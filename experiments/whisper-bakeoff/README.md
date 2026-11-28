@@ -2,6 +2,11 @@
 
 **Status: built and run on the Mac, 2026-11-27. Results below.** Nothing here is part of the Printer.
 
+**Phase 2** (2026-11-28) is designed, run and reported in `documentation/testing/Whisper Bakeoff.md`, which decides everything about
+it. Its files here: `wb2.sh` (the driver, on pom1), `contestant_wb2.py` (the control and the switches for each run), `score_wb2.py`
+(the twelve measures), `cut_slice.py` (cuts a slice sample for sample, without ffmpeg), `pick_slice.py` (the densest stretch of a
+reference); `monitor.py` also samples throttling on a Pi. This file is phase 1's record.
+
 ## The question
 
 On pom1 the Printer hears a busy room 3 to 5 minutes late: whisper rounds take 7 to 9 s while one is due every 5 s, so a

@@ -252,6 +252,10 @@ the bottom with the next number; nothing is renumbered.
   - **Already known for the reconciliation** (noted as items here closed them):
     - Item 5 (2026-11-27): D9.2 and D9.3 are done (one ModelComms per model; one "is it up?"). In 02, H27's `PING_TIMEOUT=5` is gone,
       and H26 (the HTTP calls honour proxy settings) is still true but now in one place, ModelComms, whose `requests` reads them too.
+  - **Also here (added 2026-11-28, Wes):** rename `Eavesdropper` to `TranscriptionPipeline` (`src/pom/listening/eavesdropper.py`). Its job
+    is the loop that turns sound into transcribed Takes (deck → cutter → whisper → splitter); "Eavesdropper" does not say what it does to
+    what. Done at the rebuild after the Whisper Bakeoff (`documentation/testing/Whisper Bakeoff.md`), not before; "transcription" goes in
+    the Lexicon then.
   - **Afterwards** this audit is the one list of what is left, and 01 to 03 are records.
 
 ## Small, real bugs (not design problems)

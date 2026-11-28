@@ -19,10 +19,19 @@ All on whisper's `base.en` (the Printer's model), the CPU only, 4 threads, each 
 | | Contestant | How it feeds whisper | Engine |
 |---|---|---|---|
 | 1 | **Ours, as it is** (`contestant_ours.py`) | The Printer's own `MicDeck`, `Eavesdropper` and `RollingCutter` from `src/`, unchanged, with `config/pom.toml`: every 5 s of new audio, all of it since the last finished segment; kept once it ends 2 s before the end. The MicDeck's `arecord` is `arecord_from_wav.py`, which plays the slice by the wall clock | whisper-server |
-| 2 | **whisper.cpp + agreement** (`contestant_agreement.py`) | ÚFAL's `whisper_streaming` policy, ported: passes back to back (at least 1 s new); a word final when two passes agree (LocalAgreement-2); trimmed only inside confirmed text; confirmed text as the prompt; voice-detector padding 400 ms | whisper-server |
+| 2 | **whisper.cpp, done well** (`contestant_agreement.py`) | The research's best practices, as ÚFAL's `whisper_streaming` policy, ported: passes back to back (at least 1 s new); a word final when two passes agree (LocalAgreement-2); trimmed only inside confirmed text; confirmed text as the prompt; voice-detector padding 400 ms | whisper-server |
 | 3 | **WhisperLive** (`contestant_whisperlive.py`) | Collabora's server, its defaults: re-reads from the last confirmed point continuously; every segment but the last is final, the last once it comes back the same 10 times; Silero VAD | faster-whisper, int8 |
 | 4 | **RealtimeSTT** (`contestant_realtimestt.py`) | WebRTC + Silero voice detection finds whole utterances (0.6 s of quiet ends one; 1 s kept before speech, both its defaults); each read once, whole | faster-whisper, int8 |
 | 5 | **whisper.cpp, trusted** (`contestant_trusted.py`) | Whisper's native unit: a whole 30 s window, sent once; every segment but the last taken; the next window starts at that last segment's start; the earlier text as the prompt; voice-detector padding 400 ms | whisper-server |
+
+Contestants 6 to 9 take one practice at a time, so each differs from its base in one thing only (Wes, 2026-11-27):
+
+| | Contestant | The one change | Engine |
+|---|---|---|---|
+| 6 | **Ours + padding** (`run.sh padded`) | Ours, with whisper's voice detector padding speech by 400 ms (the server's own setting, `-vp 400`) instead of 30 ms | whisper-server |
+| 7 | **Ours + back to back** (`run.sh backtoback`) | Ours, with the next round as soon as the last has finished and at least 1 s is new, instead of every 5 s of audio (a small `RollingCutter` subclass in `contestant_ours.py`) | whisper-server |
+| 8 | **Ours + agreement** | Ours, with a sentence final when two rounds agree instead of the 2 s hold-back. Not built: it needs a copy of `RollingCutter.cut()` with that one rule swapped, which waits for Wes's go | whisper-server |
+| 9 | **Done well, detector off** (`run.sh novad`) | Contestant 2 with whisper's voice detector off for every request, as whisper_streaming runs by default | whisper-server |
 
 ## The measures
 
@@ -81,22 +90,29 @@ reference words in 126 sentences. From `score.py` (`data/bakeoffs/whisper/result
 | Contestant | Sentence delay mean | Median | Missed sentences | WER | Lost | Lost at start | Word delay median | Engine peak | CPU/s |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 Ours, as it is | 9.5 s | 7.0 s | 26 | 28.6% | 12.8% | 11.3% | 8.2 s | 385 MB | 0.66 |
-| 2 whisper.cpp + agreement | **2.9 s** | **2.2 s** | 27 | 38.3% | 21.8% | 20.5% | 2.9 s | 525 MB | 3.40 |
+| 2 whisper.cpp, done well | **2.9 s** | **2.2 s** | 27 | 38.3% | 21.8% | 20.5% | 2.9 s | 525 MB | 3.40 |
 | 3 WhisperLive | 3.5 s | 2.8 s | **16** | 25.9% | **6.9%** | **7.9%** | 4.3 s | 1,086 MB, over | 3.84 |
 | 4 RealtimeSTT | 10.4 s | 6.0 s | 25 | 29.9% | 17.1% | 16.9% | 10.7 s | 1,386 MB, over | **0.16** |
 | 5 whisper.cpp, trusted | 15.7 s | 16.0 s | 18 | **25.3%** | 9.5% | 8.3% | 16.6 s | 510 MB | 0.22 |
+| 6 Ours + padding | 7.7 s | 6.3 s | 27 | 26.4% | 10.2% | 8.5% | 8.7 s | 382 MB | 0.70 |
+| 7 Ours + back to back | 4.1 s | 3.5 s | 26 | 27.7% | 12.2% | 11.9% | 5.4 s | 418 MB | 3.53 |
+| 9 Done well, detector off | 4.5 s | 2.7 s | 45 | 57.4% | 46.1% | 47.1% | 3.0 s | 531 MB | 3.39 |
 
 The memory budget is twice ours' engine peak here, 770 MB. Word delay p90 / max / tail (s): ours 16.4 / 30.2 / 3.6,
-agreement 6.3 / 17.4 / 0.6, WhisperLive 9.0 / 27.0 / −9.6, RealtimeSTT 36.1 / 65.9 / 1.2, trusted 28.1 / 32.7 / 0.7.
+done well 6.3 / 17.4 / 0.6, WhisperLive 9.0 / 27.0 / −9.6, RealtimeSTT 36.1 / 65.9 / 1.2, trusted 28.1 / 32.7 / 0.7,
+ours + padding 20.2 / 28.2 / 3.6, ours + back to back 11.1 / 26.5 / 2.9, done well with the detector off 7.5 / 29.3 / −24.2.
 Median word delay in each minute of the audio (s):
 
 | Contestant | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 Ours | 8 | 8 | 7 | 10 | 8 | 10 | 7 | 13 | 8 | 7 | 7 | 7 | 8 | 9 | 15 |
-| 2 Agreement | 2 | 3 | 4 | 3 | 3 | 2 | 4 | 3 | 4 | 2 | 4 | 3 | 4 | 3 | 3 |
+| 2 Done well | 2 | 3 | 4 | 3 | 3 | 2 | 4 | 3 | 4 | 2 | 4 | 3 | 4 | 3 | 3 |
 | 3 WhisperLive | 5 | 4 | 4 | 5 | 4 | 5 | 5 | 7 | 4 | 3 | 4 | 4 | 5 | 4 | 4 |
 | 4 RealtimeSTT | 43 | 17 | 8 | 18 | 7 | 28 | 17 | 14 | 26 | 13 | 5 | 27 | 8 | 5 | 6 |
 | 5 Trusted | 18 | 18 | 13 | 16 | 16 | 21 | 16 | 21 | 17 | 22 | 12 | 14 | 15 | 17 | 11 |
+| 6 Ours + padding | 8 | 12 | 10 | 13 | 9 | 10 | 16 | 9 | 8 | 8 | 9 | 8 | 12 | 6 | 8 |
+| 7 Ours + back to back | 4 | 6 | 5 | 6 | 7 | 8 | 6 | 7 | 5 | 5 | 5 | 5 | 5 | 5 | 5 |
+| 9 Done well, detector off | 3 | 2 | 4 | 4 | 3 | 3 | 3 | 2 | 3 | 4 | 3 | 3 | 2 | 3 | 3 |
 
 What the numbers say:
 
@@ -113,7 +129,16 @@ What the numbers say:
 - **WhisperLive loses the fewest words** but uses more than twice the memory budget and the most CPU, and its last 10 s
   never came (its last segment is only final once repeated 10 times, and the audio ended first).
 - **RealtimeSTT** is cheap on CPU but over the memory budget, and on dense speech its utterances run long (up to 66 s late).
-- **Agreement** is fastest (a sentence 2 s after it ends) but the least accurate: whisper rereading a few seconds at a time loses context.
+- **One practice at a time, on ours (6 and 7):**
+  - *Padding (6) is a small, free gain:* words lost 12.8% to 10.2%, lost at the start of an utterance 11.3% to 8.5% (the
+    biggest drop), the same CPU and memory. It is one whisper-server setting.
+  - *Back to back (7) halves the wait and costs five times the CPU:* a sentence 3.5 s after it ends instead of 7.0 s,
+    accuracy unchanged, but 882 whisper requests instead of 181 (3.53 CPU seconds per second of audio against 0.66). The
+    Mac can afford it; pom1, whose rounds already take longer than 5 s, cannot.
+- **The voice detector was not what hurt done well (9):** with it off, done well lost 46% of the words instead of 22%, and
+  its last 24 s never came. My suspicion was wrong; the detector helps. What is left to test is agreement itself on
+  `base.en` (contestant 8, not yet built).
+- **Done well** is fastest (a sentence 2 s after it ends) but the least accurate: whisper rereading a few seconds at a time loses context.
 
 The first full run of ours used the `WavDeck`, which stops the recording while whisper works (its frames are handed out
 by the same loop that runs the whisper rounds). It heard the slice at 0.75 times real speed, so its delay grew to 5

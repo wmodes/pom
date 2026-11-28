@@ -14,7 +14,11 @@ faster-whisper) and the trimming rule that engine allows:
     are not available and their "segment" option cannot be used; their 30 s safety trim is kept, at the last confirmed word.
   * Whisper's own voice detector pads speech by 400 ms (faster-whisper's default), not whisper.cpp's 30 ms.
 
-    contestant_agreement.py RUN_DIR --whisper-url http://127.0.0.1:8210
+Contestant 9 is the same with `--vad off`: whisper's voice detector off for every request, as whisper_streaming runs by
+default. The one question it answers: did the detector, trimming each re-sent buffer a little differently, keep passes
+from agreeing?
+
+    contestant_agreement.py RUN_DIR --whisper-url http://127.0.0.1:8210 [--vad on|off]
 """
 import argparse
 import re
@@ -38,13 +42,14 @@ class WhisperServerASR:
     """Asks a whisper-server for words with their times: [(start, end, word)], relative to the audio sent."""
     sep = " "
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, vad: bool = True):
         self.url = url.rstrip("/") + "/inference"
+        self.vad = vad
         self.requests = 0
         self.seconds = 0.0
 
     def transcribe(self, pcm: bytes, init_prompt: str = ""):
-        fields = {"response_format": "srt", "max_len": "1", "split_on_word": "true", "prompt": init_prompt, "vad": "true",
+        fields = {"response_format": "srt", "max_len": "1", "split_on_word": "true", "prompt": init_prompt, "vad": "true" if self.vad else "false",
                   "vad_speech_pad_ms": str(VAD_SPEECH_PAD_MS), "temperature": "0.0"}     # every field every time (the server keeps them)
         started = time.monotonic()
         reply = requests.post(self.url, data=fields, files={"file": ("audio.wav", wav_bytes(pcm), "audio/wav")}, timeout=600)
@@ -189,9 +194,13 @@ def main() -> None:
     parser.add_argument("run_dir", type=Path)
     parser.add_argument("--whisper-url", required=True)
     parser.add_argument("--min-chunk", type=float, default=1.0, help="the least new audio, in seconds, before a pass (theirs: 1.0)")
+    parser.add_argument("--vad", choices=["on", "off"], default="on", help="whisper's voice detector for every request (off: contestant 9)")
     args = parser.parse_args()
-    write_meta(args.run_dir, contestant="agreement", audio=str(AUDIO), min_chunk_seconds=args.min_chunk, vad_speech_pad_ms=VAD_SPEECH_PAD_MS,
-               trim_seconds=TRIM_SECONDS, safety_trim_seconds=SAFETY_TRIM_SECONDS)
+    name = "agreement" if args.vad == "on" else "novad"
+    settings = dict(contestant=name, audio=str(AUDIO), min_chunk_seconds=args.min_chunk, vad=args.vad,
+                    vad_speech_pad_ms=VAD_SPEECH_PAD_MS if args.vad == "on" else None,
+                    trim_seconds=TRIM_SECONDS, safety_trim_seconds=SAFETY_TRIM_SECONDS)
+    write_meta(args.run_dir, **settings)
 
     pcm = read_pcm()
     arrived, lock, done = bytearray(), threading.Lock(), threading.Event()
@@ -201,7 +210,7 @@ def main() -> None:
             arrived.extend(chunk)
 
     log = EventLog(args.run_dir)
-    asr = WhisperServerASR(args.whisper_url)
+    asr = WhisperServerASR(args.whisper_url, vad=args.vad == "on")
     online = OnlineASRProcessor(asr)
     log.start()
     player = threading.Thread(target=lambda: (play(pcm, send, log), done.set()), daemon=True)
@@ -222,9 +231,7 @@ def main() -> None:
     for a, b, w in online.finish():
         log.write(w, start=a, end=b)
     log.close()
-    write_meta(args.run_dir, contestant="agreement", audio=str(AUDIO), min_chunk_seconds=args.min_chunk, vad_speech_pad_ms=VAD_SPEECH_PAD_MS,
-               trim_seconds=TRIM_SECONDS, safety_trim_seconds=SAFETY_TRIM_SECONDS, whisper_requests=asr.requests,
-               whisper_seconds=round(asr.seconds, 1))
+    write_meta(args.run_dir, **settings, whisper_requests=asr.requests, whisper_seconds=round(asr.seconds, 1))
 
 
 if __name__ == "__main__":

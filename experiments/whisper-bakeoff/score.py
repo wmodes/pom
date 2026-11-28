@@ -26,11 +26,12 @@ from pathlib import Path
 import jiwer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BAKEOFF  # noqa: E402
+from common import BAKEOFF, ROOT  # noqa: E402
 
-CONTESTANTS = ["ours", "agreement", "trusted", "whisperlive", "realtimestt"]
-NAMES = {"ours": "1 ours, as it is", "agreement": "2 whisper.cpp + agreement", "trusted": "5 whisper.cpp, trusted",
-         "whisperlive": "3 WhisperLive", "realtimestt": "4 RealtimeSTT"}
+CONTESTANTS = ["ours", "agreement", "whisperlive", "realtimestt", "trusted", "padded", "backtoback", "novad"]
+NAMES = {"ours": "1 ours, as it is", "agreement": "2 whisper.cpp, done well", "whisperlive": "3 WhisperLive",
+         "realtimestt": "4 RealtimeSTT", "trusted": "5 whisper.cpp, trusted", "padded": "6 ours + padding",
+         "backtoback": "7 ours + back to back", "novad": "9 done well, detector off"}
 REFERENCE = BAKEOFF / "reference" / "oct26-min61-76-dtw-mc0.json"     # large-v3-turbo, -dtw large.v3.turbo -nfa -mc 0: a time for each token
 SENTENCE_END = re.compile(r"[.?!]$")                                    # whisper's own punctuation ends a sentence
 BEGINNING_WORDS = 3
@@ -146,7 +147,7 @@ def main() -> None:
         if run is None:
             print(f"{NAMES[contestant]}: no run")
             continue
-        audio = Path(json.loads((run / "meta.json").read_text())["audio"])
+        audio = ROOT / json.loads((run / "meta.json").read_text())["audio"]       # an absolute path stays as it is
         with wave.open(str(audio), "rb") as w:
             audio_seconds = w.getnframes() / w.getframerate()
         results[contestant] = score(run, audio_seconds)

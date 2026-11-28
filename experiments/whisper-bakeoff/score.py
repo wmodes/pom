@@ -31,7 +31,8 @@ from common import BAKEOFF  # noqa: E402
 CONTESTANTS = ["ours", "agreement", "trusted", "whisperlive", "realtimestt"]
 NAMES = {"ours": "1 ours, as it is", "agreement": "2 whisper.cpp + agreement", "trusted": "5 whisper.cpp, trusted",
          "whisperlive": "3 WhisperLive", "realtimestt": "4 RealtimeSTT"}
-REFERENCE = BAKEOFF / "reference" / "oct26-min61-76-dtw.json"     # large-v3-turbo with -dtw large.v3.turbo -nfa: a time for each token
+REFERENCE = BAKEOFF / "reference" / "oct26-min61-76-dtw-mc0.json"     # large-v3-turbo, -dtw large.v3.turbo -nfa -mc 0: a time for each token
+SENTENCE_END = re.compile(r"[.?!]$")                                    # whisper's own punctuation ends a sentence
 BEGINNING_WORDS = 3
 PAUSE_SECONDS = 0.5                                        # quiet before a word that makes it the start of an utterance
 
@@ -41,7 +42,7 @@ def normal(word: str) -> str:
 
 
 def reference_words(limit_seconds: float):
-    """[(word, start, end, begins_utterance)] from the reference's tokens, up to `limit_seconds` of audio."""
+    """[(word, start, end, ends_sentence, begins_utterance)] from the reference's tokens, up to `limit_seconds` of audio."""
     data = json.loads(REFERENCE.read_text(encoding="utf-8"))
     words = []                                             # [raw text, start, end]
     for segment in data["transcription"]:
@@ -61,7 +62,7 @@ def reference_words(limit_seconds: float):
             break
         word = normal(raw)
         if word:
-            out.append((word, start, end, previous_end is None or start - previous_end >= PAUSE_SECONDS))
+            out.append((word, start, end, bool(SENTENCE_END.search(raw)), previous_end is None or start - previous_end >= PAUSE_SECONDS))
             previous_end = end
     return out
 
@@ -81,17 +82,34 @@ def latest(contestant: str, smoke: bool):
     return runs[-1] if runs else None
 
 
+def sentence_timing(ref, written_at):
+    """Per sentence of the reference (whisper's own, ended by . ? or !): when the contestant had written all of it that it
+    got right, minus when the sentence ended in the recording. Returns ([delay per sentence], sentences it got none of)."""
+    delays, missed, first = [], 0, 0
+    for i, (_, _, end, ends_sentence, _) in enumerate(ref):
+        if ends_sentence or i == len(ref) - 1:
+            got = [written_at[j] for j in range(first, i + 1) if j in written_at]
+            if got:
+                delays.append(max(got) - end)
+            else:
+                missed += 1
+            first = i + 1
+    return delays, missed
+
+
 def score(run: Path, audio_seconds: float):
     ref = reference_words(audio_seconds)
     hyp = hypothesis_words(run)
     out = jiwer.process_words(" ".join(w for w, *_ in ref), " ".join(w for w, _ in hyp) or "empty")
-    delays, deleted = [], set()
+    delays, deleted, written_at = [], set(), {}            # written_at: reference word index -> when the contestant wrote it
     for chunk in out.alignments[0]:
         if chunk.type == "equal":
             for k in range(chunk.ref_end_idx - chunk.ref_start_idx):
+                written_at[chunk.ref_start_idx + k] = hyp[chunk.hyp_start_idx + k][1]
                 delays.append((ref[chunk.ref_start_idx + k][2], hyp[chunk.hyp_start_idx + k][1] - ref[chunk.ref_start_idx + k][2]))
         elif chunk.type == "delete":
             deleted.update(range(chunk.ref_start_idx, chunk.ref_end_idx))
+    sentence_delays, missed_sentences = sentence_timing(ref, written_at)
     starts = [i for i, (*_, begins) in enumerate(ref) if begins]
     beginnings = [i for s in starts for i in range(s, min(s + BEGINNING_WORDS, len(ref)))]
     by_minute = {}
@@ -104,6 +122,9 @@ def score(run: Path, audio_seconds: float):
         "run": run.name, "reference_words": len(ref), "words_written": len(hyp),
         "wer": round(out.wer, 3), "substitutions": out.substitutions, "deletions": out.deletions, "insertions": out.insertions,
         "lost_overall": round(len(deleted) / len(ref), 3), "lost_at_beginnings": round(sum(i in deleted for i in beginnings) / max(1, len(beginnings)), 3),
+        "sentences": len(sentence_delays) + missed_sentences, "missed_sentences": missed_sentences,
+        "sentence_delay_mean_s": round(statistics.mean(sentence_delays), 1) if sentence_delays else None,
+        "sentence_delay_median_s": round(statistics.median(sentence_delays), 1) if sentence_delays else None,
         "delay_median_s": round(statistics.median(values), 1) if values else None,
         "delay_p90_s": round(statistics.quantiles(values, n=10)[-1], 1) if len(values) > 10 else None,
         "delay_max_s": round(max(values), 1) if values else None,
@@ -137,6 +158,11 @@ def main() -> None:
         print(f"{NAMES[contestant]:28} {r['wer']:5.1%} {r['lost_overall']:5.1%} {r['lost_at_beginnings']:10.1%} {r['delay_median_s'] or 0:9.1f} "
               f"{r['delay_p90_s'] or 0:6.1f} {r['delay_max_s'] or 0:6.1f} {r['last_words_after_audio_s']:6.1f} {r['engine_peak_mb']:8.0f}{flag} "
               f"{r['cpu_seconds_per_audio_second']:6.2f}")
+    print("\nsentence delay: from the end of each sentence in the recording to when the contestant had written it (s)")
+    print(f"  {'contestant':28} {'mean':>6} {'median':>6} {'sentences':>9} {'missed':>6}")
+    for contestant, r in results.items():
+        print(f"  {NAMES[contestant]:28} {r['sentence_delay_mean_s'] or 0:6.1f} {r['sentence_delay_median_s'] or 0:6.1f} "
+              f"{r['sentences']:9} {r['missed_sentences']:6}")
     print("\nmedian delay by minute of audio (s):")
     for contestant, r in results.items():
         print(f"  {NAMES[contestant]:28} " + " ".join("  -" if d is None else f"{d:3.0f}" for d in r["delay_by_minute_s"]))

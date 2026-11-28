@@ -33,6 +33,9 @@ punctuation removed):
 - **Lost**: the share of reference words the contestant missed (deletions); **lost at start**: the same for the first three words
   after each pause of at least 0.5 s (the start of an utterance; 388 in the slice). Higher at the starts than overall means
   beginnings are being cut off.
+- **Sentence delay**: for each of the reference's sentences (whisper's own, ended by `.`, `?` or `!`), when the contestant
+  had written all of it that it got right, minus when the sentence ended in the recording: the mean and the median.
+  Sentences it got none of are counted as missed.
 - **Delay**: for each word it got right, when it wrote it minus when the reference says it was said: the median, the 90th
   percentile and the largest. **Backlog**: the median delay in each minute of the audio; a delay that keeps rising means it
   cannot keep up. **Tail**: how long after the audio ended its last words came.
@@ -41,8 +44,10 @@ punctuation removed):
   run higher but rank the same). **CPU/s**: CPU seconds used per second of audio, engine and client together.
 
 **The reference** is whisper `large-v3-turbo` reading the whole slice at once on the Mac's GPU, with a time for each token
-(`whisper-cli -ojf -dtw large.v3.turbo -nfa`; DTW times need flash attention off). It is a model, not a person: Wes spot-checks
-it by ear. The slice is minutes 61 to 76 of the October 26 live-room recording (`live-oct26.wav`), its densest 15 minutes by
+(`whisper-cli -ojf -dtw large.v3.turbo -nfa -mc 0`; DTW times need flash attention off). `-mc 0` (no earlier text as
+context) is whisper's own remedy for dropping punctuation: without it, the reference had 55 sentence ends in 2,397 words;
+with it, 126 in 2,239 words (median sentence 6 words, but one run of 515 words still unpunctuated). It is a model, not a
+person: Wes spot-checks it by ear. The slice is minutes 61 to 76 of the October 26 live-room recording (`live-oct26.wav`), its densest 15 minutes by
 words per minute (165 against about 140 overall).
 
 ## Running it
@@ -70,41 +75,45 @@ are used as installed.
 
 ## Results
 
-Run 2026-11-27 on the Mac (CPU only, 4 threads), minutes 61 to 76 of the October 26 live room at real speed, 2,397
-reference words. From `score.py` (`data/bakeoffs/whisper/results.json`):
+Run 2026-11-27 on the Mac (CPU only, 4 threads), minutes 61 to 76 of the October 26 live room at real speed, 2,239
+reference words in 126 sentences. From `score.py` (`data/bakeoffs/whisper/results.json`):
 
-| Contestant | WER | Lost | Lost at start | Delay median | p90 | Max | Tail | Engine peak | CPU/s |
+| Contestant | Sentence delay mean | Median | Missed sentences | WER | Lost | Lost at start | Word delay median | Engine peak | CPU/s |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 Ours, as it is | 27.6% | 17.2% | 17.4% | 8.3 s | 16.5 s | 30.2 s | 3.6 s | 385 MB | 0.66 |
-| 2 whisper.cpp + agreement | 37.6% | 24.9% | 25.2% | 2.9 s | 6.5 s | 17.4 s | 0.6 s | 525 MB | 3.40 |
-| 3 WhisperLive | 25.4% | **9.6%** | **10.6%** | 4.3 s | 9.0 s | 27.1 s | −9.6 s | 1,086 MB, over | 3.84 |
-| 4 RealtimeSTT | 28.5% | 19.6% | 19.0% | 11.5 s | 36.4 s | 65.9 s | 1.2 s | 1,386 MB, over | **0.16** |
-| 5 whisper.cpp, trusted | **23.9%** | 12.2% | 12.6% | 16.8 s | 28.2 s | 32.7 s | 0.7 s | 510 MB | 0.22 |
+| 1 Ours, as it is | 9.5 s | 7.0 s | 26 | 28.6% | 12.8% | 11.3% | 8.2 s | 385 MB | 0.66 |
+| 2 whisper.cpp + agreement | **2.9 s** | **2.2 s** | 27 | 38.3% | 21.8% | 20.5% | 2.9 s | 525 MB | 3.40 |
+| 3 WhisperLive | 3.5 s | 2.8 s | **16** | 25.9% | **6.9%** | **7.9%** | 4.3 s | 1,086 MB, over | 3.84 |
+| 4 RealtimeSTT | 10.4 s | 6.0 s | 25 | 29.9% | 17.1% | 16.9% | 10.7 s | 1,386 MB, over | **0.16** |
+| 5 whisper.cpp, trusted | 15.7 s | 16.0 s | 18 | **25.3%** | 9.5% | 8.3% | 16.6 s | 510 MB | 0.22 |
 
-The memory budget is twice ours' engine peak here, 770 MB. Median delay in each minute of the audio (s):
+The memory budget is twice ours' engine peak here, 770 MB. Word delay p90 / max / tail (s): ours 16.4 / 30.2 / 3.6,
+agreement 6.3 / 17.4 / 0.6, WhisperLive 9.0 / 27.0 / −9.6, RealtimeSTT 36.1 / 65.9 / 1.2, trusted 28.1 / 32.7 / 0.7.
+Median word delay in each minute of the audio (s):
 
 | Contestant | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 Ours | 8 | 8 | 6 | 9 | 8 | 10 | 8 | 13 | 8 | 7 | 8 | 8 | 9 | 9 | 14 |
-| 2 Agreement | 2 | 3 | 4 | 3 | 3 | 2 | 5 | 3 | 4 | 3 | 5 | 3 | 4 | 3 | 3 |
-| 3 WhisperLive | 5 | 4 | 4 | 5 | 4 | 5 | 5 | 7 | 4 | 4 | 4 | 4 | 6 | 4 | 4 |
-| 4 RealtimeSTT | 43 | 17 | 8 | 18 | 7 | 30 | 16 | 14 | 26 | 18 | 6 | 27 | 8 | 5 | 6 |
-| 5 Trusted | 18 | 18 | 13 | 16 | 16 | 20 | 14 | 21 | 17 | 25 | 11 | 14 | 16 | 18 | 11 |
+| 1 Ours | 8 | 8 | 7 | 10 | 8 | 10 | 7 | 13 | 8 | 7 | 7 | 7 | 8 | 9 | 15 |
+| 2 Agreement | 2 | 3 | 4 | 3 | 3 | 2 | 4 | 3 | 4 | 2 | 4 | 3 | 4 | 3 | 3 |
+| 3 WhisperLive | 5 | 4 | 4 | 5 | 4 | 5 | 5 | 7 | 4 | 3 | 4 | 4 | 5 | 4 | 4 |
+| 4 RealtimeSTT | 43 | 17 | 8 | 18 | 7 | 28 | 17 | 14 | 26 | 13 | 5 | 27 | 8 | 5 | 6 |
+| 5 Trusted | 18 | 18 | 13 | 16 | 16 | 21 | 16 | 21 | 17 | 22 | 12 | 14 | 15 | 17 | 11 |
 
 What the numbers say:
 
-- **Trusted is the most accurate that fits**: the lowest word error rate, 30% fewer words lost than ours, and a third of
-  ours' CPU (0.22 against 0.66 CPU seconds per second of audio). Its price is delay: about 17 s against ours' 8 s, steady.
+- **Trusted is the most accurate that fits**: the lowest word error rate, a quarter fewer words lost than ours, fewer
+  sentences missed (18 against 26), and a third of ours' CPU (0.22 against 0.66 CPU seconds per second of audio). Its
+  price is delay: a sentence comes about 16 s after it ends, against ours' 7 s, steady. The wait is mostly for its 30 s
+  window to fill (a sentence waits about half a window); whisper's own work is the small part on the Mac.
 - **None falls behind on the Mac**: every delay is flat across the 15 minutes. On pom1, ours' rounds take 7 to 9 s against
   its 5 s cadence (measured earlier); the CPU column is the guide to which would keep up there. Agreement and WhisperLive
   use five to six times ours' CPU, so would not; trusted uses a third.
 - **No contestant cuts beginnings in particular**: for each, the words lost at the start of an utterance are about the
-  same share as all words lost. Ours loses 17% of everything, beginnings included. The words Wes hears missing look like
+  same share as all words lost (or less). Ours loses 13% of everything, beginnings included. The words Wes hears missing look like
   general loss, not a cut at the start (by this measure, against a model's reference).
 - **WhisperLive loses the fewest words** but uses more than twice the memory budget and the most CPU, and its last 10 s
   never came (its last segment is only final once repeated 10 times, and the audio ended first).
 - **RealtimeSTT** is cheap on CPU but over the memory budget, and on dense speech its utterances run long (up to 66 s late).
-- **Agreement** is fastest (3 s) but the least accurate: whisper rereading a few seconds at a time loses context.
+- **Agreement** is fastest (a sentence 2 s after it ends) but the least accurate: whisper rereading a few seconds at a time loses context.
 
 The first full run of ours used the `WavDeck`, which stops the recording while whisper works (its frames are handed out
 by the same loop that runs the whisper rounds). It heard the slice at 0.75 times real speed, so its delay grew to 5

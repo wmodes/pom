@@ -115,7 +115,7 @@ replicate, so run-to-run noise stays unknown).
 
 ## The runs
 
-One change from the control per run.
+One change from the control per run. Each of the eleven runs below is made on both recordings, October 26 and November 11: 22 runs in all.
 
 | Run | Variable | Control value | Tested value |
 |---|---|---|---|

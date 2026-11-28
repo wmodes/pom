@@ -105,6 +105,8 @@ Caul's, this tape is never kept.
   (2) before the end of the cut; a cut never runs past `max_cut_seconds` (30). `rewind_seconds` (0, off) would start each cut that far
   before the last kept segment's end; it made whisper repeat the last word. Example: config (was: `step`, `hold`, `max_buffer`,
   `rewind`)
+- **repeat skip**: The Eavesdropper's rule that drops a segment whose words are identical to the previous segment's (and room tone
+  identical to the previous room tone). On by default; `skip_repeats` false turns it off. Example: `skip_repeats`
 - **known-good rig**: The one setup that worked in the room (whisper `base.en`, voice detection 0.5, a cut every 5 seconds); changed
   one thing at a time and pinned by a test. Example: none (was: known-good hearing setup)
 

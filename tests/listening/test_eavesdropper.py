@@ -204,6 +204,18 @@ class TestRepeats:
         got = hear(eavesdropper)
         assert got == [Take("Hello.", "speech", ("(dog barks)",), 3.0), Take("", "", ("(door slams)",), 6.0)]
 
+    def test_with_skip_repeats_off_the_same_words_twice_are_heard_twice(self):
+        eavesdropper, _, _ = make(12, [seg(0.5, 3.0, "Thank you.")], [seg(4.0, 6.0, "Thank you.")], skip_repeats=False)
+        assert [h.words for h in hear(eavesdropper)] == ["Thank you.", "Thank you."]
+
+    def test_with_skip_repeats_off_the_same_caption_twice_is_reported_and_remembered_twice(self):
+        eavesdropper, _, _ = make(12, [seg(0.5, 3.0, "(dog barks)")], [seg(4.0, 6.0, "(dog barks)")], skip_repeats=False)
+        assert [h.room_tone for h in hear(eavesdropper)] == [("(dog barks)",), ("(dog barks)",)]
+        assert eavesdropper.recent_room_tone == ("(dog barks)", "(dog barks)")
+
+    def test_repeats_are_skipped_by_default(self):
+        assert LISTENING.skip_repeats is True
+
 
 class TestCaptionsAndLyrics:
     def test_captions_are_kept_apart_from_the_words(self):

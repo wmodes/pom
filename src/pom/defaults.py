@@ -234,6 +234,8 @@ class ListeningSettings:
             clauses and phrases; a run of words with none is cut into consecutive windows of this many words, so a hinge is always a bounded size.
         device_lookup_seconds: How long to wait for `arecord -l` when `device` is `auto`, above 0. Up: a slow sound system is waited for; down: a stuck
             listing is given up on sooner (the keyword is then handed to arecord, which fails, and the lookup is tried again at the next start).
+        skip_repeats: True (the default) drops a segment whose words are identical to the previous segment's, and room tone identical to the
+            previous room tone; False hands every segment on as whisper wrote it.
     """
     whisper_url: str = setting("http://127.0.0.1:8110", web_address())
     whisper_timeout: float = setting(180.0, above_zero())
@@ -249,6 +251,7 @@ class ListeningSettings:
     score_room_tone: bool = setting(False, flag())
     max_clip_words: int = setting(40, whole_at_least(1))
     device_lookup_seconds: float = setting(5.0, above_zero())
+    skip_repeats: bool = setting(True, flag())
 
 
 @dataclass(frozen=True)

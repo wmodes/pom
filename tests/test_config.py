@@ -813,10 +813,10 @@ def test_the_listening_defaults_match_the_modules_defaults():
 def test_all_the_listening_values_are_read_from_the_section(tmp_path):
     text = ("[listening]\nwhisper_url = \"http://pi.test:9000\"\nwhisper_timeout = 60\ndevice = \"hw:1,0\"\n"
             "buffer_seconds = 4\ncut_every_seconds = 3\nhold_back_seconds = 1.5\nrewind_seconds = 0.5\nmax_cut_seconds = 20\nroom_tone_pass_every = 5\n"
-            "room_tone_pass_seconds = 8\nroom_tone_memory = 9\nscore_room_tone = true\ndevice_lookup_seconds = 7\n")
+            "room_tone_pass_seconds = 8\nroom_tone_memory = 9\nscore_room_tone = true\ndevice_lookup_seconds = 7\nskip_repeats = false\n")
     config = Config.load(write(tmp_path, text), environ={})
     assert config.listening == ListeningSettings("http://pi.test:9000", 60.0, "hw:1,0", 4.0, 3.0, 1.5, 0.5, 20.0, 5, 8.0, 9, True,
-                                                 device_lookup_seconds=7.0)
+                                                 device_lookup_seconds=7.0, skip_repeats=False)
     assert config.problems.ok
 
 
@@ -843,7 +843,8 @@ def test_the_smallest_allowed_listening_values_are_accepted(tmp_path):
     ("room_tone_pass_seconds", "0"), ("room_tone_pass_seconds", "-10"), ("room_tone_pass_seconds", '"10"'), ("room_tone_pass_seconds", "true"),
     ("room_tone_memory", "0"), ("room_tone_memory", "-1"), ("room_tone_memory", "2.5"), ("room_tone_memory", '"6"'),
     ("room_tone_memory", "true"),
-    ("score_room_tone", "5"), ("score_room_tone", '"maybe"'), ("score_room_tone", "[true]")])
+    ("score_room_tone", "5"), ("score_room_tone", '"maybe"'), ("score_room_tone", "[true]"),
+    ("skip_repeats", "5"), ("skip_repeats", '"maybe"'), ("skip_repeats", "[false]")])
 def test_a_bad_listening_value_means_the_default_with_a_warning(tmp_path, key, value):
     config = Config.load(write(tmp_path, f"[listening]\n{key} = {value}\n"), environ={})
     assert config.listening == ListeningSettings()
@@ -994,6 +995,21 @@ def test_score_room_tone_takes_a_boolean_or_an_on_off_word(tmp_path, value, expe
 
 def test_room_tone_sounds_are_not_considered_unless_asked():
     assert Config.load(environ={}).listening.score_room_tone is False
+
+
+@pytest.mark.parametrize("value,expected", [("true", True), ("false", False), ('"on"', True), ('"no"', False)])
+def test_skip_repeats_takes_a_boolean_or_an_on_off_word(tmp_path, value, expected):
+    config = Config.load(write(tmp_path, f"[listening]\nskip_repeats = {value}\n"), environ={})
+    assert config.listening.skip_repeats is expected and config.problems.ok
+
+
+def test_repeats_are_skipped_unless_asked_not_to():
+    assert ListeningSettings().skip_repeats is True
+
+
+def test_the_shipped_config_sets_skip_repeats():
+    path = Path(__file__).parent.parent / "config" / "pom.toml"
+    assert "\nskip_repeats = true\n" in path.read_text(encoding="utf-8")
 
 
 # --- The [monitor] section -----------------------------------------------------------------

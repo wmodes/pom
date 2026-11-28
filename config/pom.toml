@@ -305,6 +305,12 @@ room_tone_pass_seconds = 10
 # How many of the latest bits of room tone to remember, to tell the oracle model what the room sounds like.
 room_tone_memory = 6
 
+# Whether a segment whose words are identical to the previous segment's is dropped (and room tone identical to the previous room
+# tone). On: whisper saying the same thing twice across a boundary, or looping on noise ("Thank you." again and again), is heard
+# once, but two people saying "Yes." one after the other are heard once too. Off: every segment is handed on as whisper wrote it.
+# Never measured; the Whisper Bakeoff (documentation/testing/Whisper Bakeoff.md) measures it.
+skip_repeats = true
+
 # Whether room tone, like "(dog barks)", may be scored and become hinges the way speech does. The
 # Printer reacts to what is happening around it, and a dog barking may be all that is happening. Off by default: how
 # room tone scores has not been tried, and whisper sometimes invents it. Speech and lyrics are scored either way.

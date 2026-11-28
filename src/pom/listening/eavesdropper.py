@@ -8,7 +8,7 @@ and blanks; and `hear()` yields one Take for each segment that holds something n
 Two things beyond the cutter, both from the hearing-debug experiment:
   * REPEATS. Words identical to the last words are skipped, and room tone identical to the last room tone is not
     reported again, because whisper sometimes says the same thing twice across a boundary or keeps hearing the same
-    sound. The room tone is also remembered (the last `room_tone_memory` of them, `recent_room_tone`), to give the oracle
+    sound. `skip_repeats` False turns this off, and every segment is handed on as whisper wrote it. The room tone is also remembered (the last `room_tone_memory` of them, `recent_room_tone`), to give the oracle
     model as context later.
   * THE ROOM-TONE PASS. The voice detector treats singing and most sounds as not speech. The Printer reacts to what it hears,
     so after `room_tone_pass_every` rounds in a row that found no speech, whisper is asked about the last `room_tone_pass_seconds` of
@@ -217,12 +217,13 @@ class Eavesdropper:
 
     def _news(self, heard, ends_at: float) -> Optional[Take]:
         """The part of `heard` that is new since the last segment, or None if there is nothing new."""
+        skip = self.listening.skip_repeats
         room_tone = ()
-        if heard.room_tone and heard.room_tone != self._last_room_tone:
+        if heard.room_tone and not (skip and heard.room_tone == self._last_room_tone):
             self._last_room_tone = heard.room_tone
             self._recent_room_tone.extend(heard.room_tone)
             room_tone = heard.room_tone
-        words = heard.words if heard.words and heard.words != self._last_words else ""
+        words = heard.words if heard.words and not (skip and heard.words == self._last_words) else ""
         if words:
             self._last_words = words
         if not words and not room_tone:

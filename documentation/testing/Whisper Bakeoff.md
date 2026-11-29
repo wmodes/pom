@@ -204,3 +204,74 @@ Per run, against the reference (34), on the whole slice (33).
     Whether pom1 reported slowing itself for heat during the run.
 
 Recorded per run, not a measure: the whisper-server command line actually running, and every `[listening]` setting in force.
+
+## Results
+
+Run 2026-11-28, 13:09 to 20:26, on pom1, at commit `948f5e9`; scored with `score_wb2.py`. All 22 runs finished. pom1 never reported
+throttling (hottest 66.4 °C) or under-voltage, and no run was stopped at its time limit. Sentences: the reference sentences with at least
+one word matched, of all the reference's sentences. Sentence delay: seconds, median.
+
+### October 26, minutes 61 to 76 (2,239 reference words)
+
+| Run | | Words | Sentences | Lost | Lost starts | Invented | Wrong | Sentence delay | CPU-s / audio-s | Requests | Audio lost (s) | Forced cut-offs | Throttled |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | control | 2094 | 101 of 126 | 288 (12.9%) | 11.8% | 143 | 222 | 4.2 | 1.48 | 181 | 0.0 | 0 | no |
+| 1 | padding 400 ms | 2225 | 110 of 126 | 194 (8.7%) | 7.6% | 180 | 226 | 4.4 | 1.55 | 181 | 0.0 | 0 | no |
+| 2 | context | 2096 | 108 of 126 | 263 (11.7%) | 11.1% | 120 | 195 | 5.0 | 1.77 | 181 | 0.0 | 1 | no |
+| 3 | cadence 10 s | 2116 | 103 of 126 | 254 (11.3%) | 9.2% | 131 | 210 | 7.6 | 0.87 | 91 | 0.0 | 0 | no |
+| 4 | cadence 15 s | 2077 | 100 of 126 | 277 (12.4%) | 11.2% | 115 | 189 | 10.6 | 0.65 | 61 | 0.0 | 0 | no |
+| 5 | cadence 30 s | 2227 | 105 of 126 | 205 (9.2%) | 10.7% | 193 | 211 | 16.7 | 0.51 | 31 | 0.0 | 0 | no |
+| 6 | fixed 5 s window | 1989 | 99 of 126 | 350 (15.6%) | 15.6% | 100 | 235 | 5.1 | 3.07 | 390 | 22.14 | 0 (guard 84) | no |
+| 7 | hold-back 2 s | 2062 | 101 of 126 | 277 (12.4%) | 9.7% | 100 | 234 | 8.6 | 1.69 | 181 | 0.0 | 0 | no |
+| 8 | repeat skip on | 2083 | 100 of 126 | 292 (13.0%) | 12.7% | 136 | 229 | 4.1 | 1.48 | 181 | 0.0 | 0 | no |
+| 9 | quiet-round pass on | 2094 | 101 of 126 | 288 (12.9%) | 11.8% | 143 | 222 | 4.2 | 1.48 | 181 | 0.0 | 0 | no |
+| 10 | room-tone split off | 2096 | 101 of 126 | 287 (12.8%) | 11.6% | 144 | 223 | 4.2 | 1.48 | 181 | 0.0 | 0 | no |
+
+Audio lost: run 6, 22.1 s, between minutes 1 and 13.
+
+Sentence delay by minute of audio (median s; "-" is a minute in which no transcribed sentence ended):
+
+- 0 control: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
+- 1 padding 400 ms: - - 5 7 - - 4 4 13 5 2 3 5 5 4 -
+- 2 context: - - 10 7 - - 5 4 6 4 2 5 5 6 5 -
+- 3 cadence 10 s: - - 8 12 - - 5 13 6 6 12 8 8 7 7 -
+- 4 cadence 15 s: - - 11 17 - - 15 7 6 5 12 9 10 12 10 -
+- 5 cadence 30 s: - - 15 36 - - 17 12 8 25 12 17 22 15 18 -
+- 6 fixed 5 s window: - - 4 5 - - 3 5 5 4 6 4 4 8 5 -
+- 7 hold-back 2 s: - - 6 7 - - 9 14 5 8 7 8 8 8 15 -
+- 8 repeat skip on: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
+- 9 quiet-round pass on: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
+- 10 room-tone split off: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
+
+### November 11, minutes 64 to 79 (1,989 reference words)
+
+| Run | | Words | Sentences | Lost | Lost starts | Invented | Wrong | Sentence delay | CPU-s / audio-s | Requests | Audio lost (s) | Forced cut-offs | Throttled |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | control | 1900 | 79 of 88 | 164 (8.2%) | 11.2% | 75 | 152 | 4.2 | 1.49 | 181 | 0.0 | 0 | no |
+| 1 | padding 400 ms | 1930 | 76 of 88 | 154 (7.7%) | 8.3% | 95 | 137 | 4.3 | 1.54 | 181 | 2.76 | 0 | no |
+| 2 | context | 1868 | 78 of 88 | 180 (9.0%) | 11.5% | 59 | 160 | 5.6 | 1.67 | 181 | 2.82 | 1 | no |
+| 3 | cadence 10 s | 1890 | 80 of 88 | 161 (8.1%) | 10.9% | 62 | 118 | 6.5 | 0.86 | 91 | 0.72 | 0 | no |
+| 4 | cadence 15 s | 1909 | 81 of 88 | 143 (7.2%) | 8.5% | 63 | 146 | 8.7 | 0.69 | 60 | 3.09 | 1 | no |
+| 5 | cadence 30 s | 1947 | 83 of 88 | 128 (6.4%) | 8.1% | 86 | 102 | 20.4 | 0.48 | 31 | 0.0 | 0 | no |
+| 6 | fixed 5 s window | 1841 | 74 of 88 | 194 (9.8%) | 12.9% | 46 | 153 | 4.6 | 2.53 | 324 | 2.76 | 0 (guard 122) | no |
+| 7 | hold-back 2 s | 1892 | 78 of 88 | 145 (7.3%) | 9.1% | 48 | 135 | 7.2 | 1.75 | 181 | 0.42 | 0 | no |
+| 8 | repeat skip on | 1898 | 79 of 88 | 165 (8.3%) | 11.2% | 74 | 153 | 4.2 | 1.49 | 181 | 0.0 | 0 | no |
+| 9 | quiet-round pass on | 1900 | 79 of 88 | 164 (8.2%) | 11.2% | 75 | 152 | 4.2 | 1.5 | 182 | 0.0 | 0 | no |
+| 10 | room-tone split off | 1903 | 79 of 88 | 164 (8.2%) | 11.2% | 78 | 152 | 4.2 | 1.49 | 181 | 0.0 | 0 | no |
+
+Audio lost: run 1, 2.8 s at minute 11; run 2, 2.8 s at minute 1; run 3, 0.7 s at minute 11; run 4, 3.1 s at minute 8; run 6, 2.8 s at
+minute 6; run 7, 0.4 s at minute 11.
+
+Sentence delay by minute of audio (median s; "-" is a minute in which no transcribed sentence ended):
+
+- 0 control: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
+- 1 padding 400 ms: - - 2 4 4 4 5 4 5 4 5 5 8 7 4 -
+- 2 context: - - 7 4 9 7 8 6 7 4 5 3 24 5 4 -
+- 3 cadence 10 s: - - 6 9 6 5 7 7 7 7 7 28 1 8 7 -
+- 4 cadence 15 s: - - 8 7 6 11 7 8 8 10 10 6 9 6 9 -
+- 5 cadence 30 s: - - 24 23 17 21 8 21 13 24 21 32 22 18 8 -
+- 6 fixed 5 s window: - - 5 6 4 7 5 4 4 3 4 4 8 5 8 -
+- 7 hold-back 2 s: - - 7 9 7 8 7 7 7 7 8 6 6 10 7 -
+- 8 repeat skip on: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
+- 9 quiet-round pass on: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
+- 10 room-tone split off: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -

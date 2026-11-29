@@ -258,6 +258,24 @@ the bottom with the next number; nothing is renumbered.
     the Lexicon then.
   - **Afterwards** this audit is the one list of what is left, and 01 to 03 are records.
 
+- [ ] **13. Listening waits on scoring: hearing, whisper and the Scorer run one after another on one thread** (raised by Wes,
+  2026-11-29, while looking for the said-to-printed delays; checked in the code). *Principles:* the Design Document's "The Printer fails
+  toward speaking" (a fault "must never … leave the Printer deaf"); "one class, one job".
+  - **The chain**, all on the Conductor's room thread, each a plain generator pulled by the next:
+    1. The Conductor takes attempts from `HingeFinder.find()` (`conductor.py:220-221`).
+    2. The HingeFinder takes what was heard from `Eavesdropper.hear()`, cuts it into sentences, and scores each one with a request to the
+       scorer model, then asks the BarKeeper (`hinge_finder.py:76-99`).
+    3. The Eavesdropper reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due (`eavesdropper.py:171-181`).
+  - **Consequence:** while a whisper round runs, and while every sentence it produced is scored, no sound is read. The microphone's own
+    reader thread keeps recording into a buffer of `[listening] buffer_seconds` (10 s); once that is full the oldest sound is thrown
+    away (`mic_deck.py:129-145`, the warning "sound is arriving faster than it is used"). Sound is heard late while the buffer fills,
+    and lost once it is full. The stream clock counts only the sound read, so lost sound also puts the Printer's clock behind the room.
+  - **Seen:** 8 stretches of lost sound on pom1 between 2026-11-19 and 2026-11-29 (6 on 11-19, 2 on 11-25), against 72 turns. The buffer
+    caps the backlog at about 10 s, so this alone adds seconds, not the minutes of delay seen; medium-high confidence.
+  - **Not measured:** how long one scorer request takes on pom1, and how often the buffer is near full without overflowing. The Whisper
+    Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
+  - **When:** with item 12's rebuild of the listening side (the `TranscriptionPipeline` rename), not before.
+
 ## Small, real bugs (not design problems)
 
 Found along the way; each is a real bug too small to be a design item above.

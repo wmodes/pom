@@ -9,6 +9,8 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **Design Audit 04 item 13: listening waits on scoring** (2026-11-29, Wes). Hearing, whisper and the Scorer run one after another on the Conductor's room thread, so while a whisper round and its sentences' scoring run no sound is read; the microphone's buffer fills and then loses the oldest sound. Seen on pom1: 8 stretches of lost sound in ten days, against 72 turns. For the rebuild of the listening side (item 12), not before.
+
 - **Every dot on the monitor's chart has a tooltip with what was heard** (2026-11-29, Wes). Hover over a dot, hinge or not, and the browser's tooltip shows the attempt's words, then its score and bar ("score 6.02, bar 6.72"). The ChartNotebook now keeps each attempt's `text` beside its numbers, in memory only, and drops it with the entry when the dot leaves the chart; a tick has none. `render_score_chart` draws both kinds of dot's tooltip from one helper and escapes the words. With the words hidden the tooltips are numbers only, which gives the plain dots a tooltip they did not have. `serve_fake_turns.py --chart` gives its invented attempts sentences, the same one on a qualifier's dot and its turn page. Tests for the notebook, the chart, the site and the builder; 15 mutants, all killed (two survived at first, each now killed by a new test: the chart's own default of no words, and the site's stream-clock path with the words hidden).
 
 ### Changed

@@ -27,7 +27,7 @@ and sets up the log with its `debug` setting, so `POM_STRICT=1` and `POM_DEBUG=1
   `run_printer_with_servers.py` is the test bench for the real thing: it starts whisper and both llama-servers (using any already running), runs `python -m pom` with whatever options you give it
   (`--mac-mic --terminal console`, or `--wav FILE --speed 6 --terminal none`), and stops the servers it started when the Printer ends.
 - `monitor/`: `serve_fake_turns.py` serves the monitoring site with invented turns (`--live 15` adds one every 15 seconds,
-  `--hide-hinges` shows the numbers-only page) so you can open it, click a turn and watch it update. Password: `demo`. `--chart` also draws the chart:
+  `--hide-attempt-text` shows the numbers-only page) so you can open it, click a turn and watch it update. Password: `demo`. `--chart` also draws the chart:
   the real BarKeeper and anchor (from `config/pom.toml`) over invented attempts, on a stream clock that runs `--speed` times faster than the wall clock
   (default 30, so a one-minute tick comes every two seconds). It plays 35 stream minutes at once so the chart is not empty, and the invented room goes quiet
   fairly often, so you can watch the bar slide down and the silences drawn short. `--quiet-start 12` hears nothing for the first 12 stream minutes (a quiet

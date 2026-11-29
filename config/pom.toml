@@ -397,8 +397,9 @@ port = 8080
 # public repository. Put `password = "..."` under [monitor] in config/pom.local.toml, which git ignores.
 password = ""
 
-# true shows the hinge on the page; false shows numbers only (time, score, bar, window) and the exemplars and portent.
-show_hinges = true
+# true shows the words of every attempt on the page: the hinge on the turn pages and in the list, and what was heard in each chart dot's tooltip.
+# false shows numbers only (time, score, bar, window) and the exemplars and portent.
+show_attempt_text = true
 
 # How many seconds a turn stays on the page. It is kept in memory only, so a restart empties it. Above 0. A turn also stays, however old, while its
 # qualifier dot is still on the chart (after a long silence the chart reaches back hours), so a dot never links to nothing. Up: the page lists

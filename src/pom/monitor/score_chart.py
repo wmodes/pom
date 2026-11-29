@@ -2,12 +2,12 @@
 
 `render_score_chart(points, qualifier_ids, chart)` takes the points of a ChartNotebook and returns one `<svg>` element, the width of the text:
 
-  * every attempt is a small dot (black on the page), on a fixed scale from 0 to `score_max` with gridlines at `score_gridlines`, and vertical
+  * every attempt is a small dot (black on the page), with its score and bar as its tooltip (and what was heard above them, with `show_attempt_text`), on a fixed scale from 0 to `score_max` with gridlines at `score_gridlines`, and vertical
     gridlines every `gridline_every_minutes`, so it reads like graph paper;
   * the bar is a line (red on the page) through the bar each attempt was judged against and the bar at each tick, straight from one of these
     points to the next, so it slides down through a quiet stretch and rises, steeply, where a qualifier joined it;
   * each qualifier is a larger orange dot, and where its record is known (`qualifier_ids`, by the audio time it was heard) the dot is a link
-    to that qualifier's page, with the score and the bar as its tooltip.
+    to that qualifier's page; its tooltip is the same as any dot's.
   * the time axis runs back from now over the last `window_minutes`: "now" at the right, and on the left one note, "Intervals at approximately
     5 min" (the `gridline_every_minutes`), for the vertical lines;
   * a silence longer than `longest_silence_minutes` is drawn that wide, like a broken part in an engineering drawing: its first minutes at true
@@ -19,8 +19,9 @@ Design decisions, and why:
   * EVERY NUMBER THAT SHAPES THE CHART IS A SETTING. They are the `[chart]` section of the config, passed in as `chart` (a `ChartSettings`,
     which is what `config.chart` is); their defaults are in `pom.defaults`, not here.
     Colors are not settings: they come from the page's own CSS, which follows its light and dark theme.
-  * NUMBERS ONLY. The chart is built from scores, bars and times; no words from the room can reach it, so it is shown whether or not
-    hinges are hidden. Every number in the markup is formatted here, never passed through from outside.
+  * WORDS ONLY WHEN ASKED. The chart is drawn from scores, bars and times. What was heard appears only in the dots' tooltips, and only with
+    `show_attempt_text` (the page passes its `[monitor]` setting of that name), so with it off the chart is numbers only. Every
+    number in the markup is formatted here, and the words are escaped here, never passed through from outside.
   * It is a pure function that returns a string, so it can be tested exactly and the page can draw it on the server with no script and
     no charting library. The colours come from the page's own CSS (classes `grid` and `vgrid`, `dot`, `bar`, `hit`, and `key` for text), so the chart
     follows light and dark mode.
@@ -28,6 +29,7 @@ Design decisions, and why:
     a quiet stretch looks quiet. A score outside it is drawn at the edge.
   * A gap in the bar (an attempt judged before any bar existed) breaks the line instead of joining across it.
 """
+import html
 from typing import Mapping, Optional, Sequence
 
 from pom.defaults import ChartSettings
@@ -58,8 +60,20 @@ def _y(score: float, plot_height: float, top: float, score_max: float) -> float:
     return top + plot_height * (1.0 - clamped / score_max)
 
 
+def _tooltip(point: NotebookEntry, show_attempt_text: bool) -> str:
+    """A dot's `<title>`: what was heard on the first line when `show_attempt_text` is on and there are words, then the score and the bar. The words
+    are escaped, since they are untrusted; the numbers are formatted here."""
+    lines = []
+    words = point.text.strip() if show_attempt_text else ""
+    if words:
+        lines.append(html.escape(words))
+    lines.append(f"score {point.score:.2f}" + ("" if point.bar is None else f", bar {point.bar:.2f}"))
+    return "<title>" + "\n".join(lines) + "</title>"
+
+
 def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[Mapping[float, int]], chart: ChartSettings,
-                       ticks: Sequence = (), now: Optional[float] = None, bar_now: Optional[float] = None, began_at: Optional[float] = None) -> str:
+                       ticks: Sequence = (), now: Optional[float] = None, bar_now: Optional[float] = None, began_at: Optional[float] = None,
+                       show_attempt_text: bool = False) -> str:
     """The chart for these points as an `<svg>` string.
 
     Args:
@@ -73,6 +87,8 @@ def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[
         bar_now: The bar at `now`, so the line reaches the right edge.
         began_at: The stream time at which listening began, if the points reach back that far: a quiet start is a silence too. None (the default)
             means silences are counted only between attempts and from the newest one to now.
+        show_attempt_text: True puts what was heard in each dot's tooltip, above its score and bar; False (the default) leaves the tooltips numbers
+            only, whatever the points hold.
     """
     qualifier_ids = qualifier_ids or {}
     seconds = chart.window_minutes * 60.0
@@ -115,7 +131,8 @@ def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[
     for point in shown:
         if not point.qualified:
             parts.append(f'<circle class="dot" cx="{drawn_x(point.at):.1f}" '
-                         f'cy="{_y(point.score, plot_height, top, chart.score_max):.1f}" r="{chart.attempt_dot_radius:g}"/>')
+                         f'cy="{_y(point.score, plot_height, top, chart.score_max):.1f}" r="{chart.attempt_dot_radius:g}">'
+                         f'{_tooltip(point, show_attempt_text)}</circle>')
     path, previous_bar = [], False
     levels = [(point.at, point.bar) for point in shown] + [(tick[0], tick[2]) for tick in shown_ticks]
     if now is not None and bar_now is not None:
@@ -132,8 +149,7 @@ def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[
     for point in qualifiers:
         circle = (f'<circle class="hit" cx="{drawn_x(point.at):.1f}" '
                   f'cy="{_y(point.score, plot_height, top, chart.score_max):.1f}" r="{chart.qualifier_dot_radius:g}">'
-                  f'<title>score {point.score:.2f}'
-                  f'{"" if point.bar is None else f", bar {point.bar:.2f}"}</title></circle>')
+                  f'{_tooltip(point, show_attempt_text)}</circle>')
         record = qualifier_ids.get(point.at)
         parts.append(f'<a href="/turn/{int(record)}">{circle}</a>' if record is not None else circle)
     for start, end in squeeze.silences:

@@ -17,9 +17,10 @@ PLOT_W, PLOT_H = WIDTH - LEFT - RIGHT, HEIGHT - TOP - BOTTOM
 NEVER = 1e9                                              # a silence this long (in minutes) never happens: the chart is drawn in plain time
 
 
-def render(points, qualifier_ids=None, seconds=None, width=None, height=None, ticks=(), now=None, bar_now=None, began_at=None, **look):
+def render(points, qualifier_ids=None, seconds=None, width=None, height=None, ticks=(), now=None, bar_now=None, began_at=None,
+           show_attempt_text=False, **look):
     """The chart with the default look, changed by keyword: `seconds` is the window in seconds, `width` and `height` the drawing's size, `ticks`,
-    `now` and `bar_now` are what the monitor gives the chart, and any other keyword is a `[chart]` setting. Unless a test says otherwise no silence is
+    `now`, `bar_now` and `show_attempt_text` are what the monitor gives the chart, and any other keyword is a `[chart]` setting. Unless a test says otherwise no silence is
     long enough to be drawn short, so the first tests are about plain time."""
     look.setdefault("longest_silence_minutes", NEVER)
     if seconds is not None:
@@ -28,7 +29,8 @@ def render(points, qualifier_ids=None, seconds=None, width=None, height=None, ti
         look["drawing_width"] = width
     if height is not None:
         look["drawing_height"] = height
-    return render_score_chart(points, qualifier_ids, ChartSettings(**look), ticks=ticks, now=now, bar_now=bar_now, began_at=began_at)
+    return render_score_chart(points, qualifier_ids, ChartSettings(**look), ticks=ticks, now=now, bar_now=bar_now, began_at=began_at,
+                              show_attempt_text=show_attempt_text)
 
 
 def parse(svg):
@@ -39,8 +41,8 @@ def find(root, tag, css):
     return [e for e in root.iter(NS + tag) if e.get("class") == css]
 
 
-def point(at, score=3.0, bar=5.0, qualified=False):
-    return NotebookEntry(float(at), float(score), None if bar is None else float(bar), qualified)
+def point(at, score=3.0, bar=5.0, qualified=False, text=""):
+    return NotebookEntry(float(at), float(score), None if bar is None else float(bar), qualified, text=text)
 
 
 def x_of(at, t_end, seconds=DEFAULT_SECONDS):
@@ -616,9 +618,52 @@ class TestASilenceIsDrawnShort:
         assert words and all(re.fullmatch(r"\d+ (hrs?|min)( \d+ min)?|silence", word) for word in words)
 
 
+class TestTheTooltips:
+    """Every dot, hinge or not, has its score and bar as its tooltip, and what was heard above them when the page shows attempt text."""
+
+    @staticmethod
+    def title(svg, css):
+        return find(parse(svg), "circle", css)[0].find(NS + "title").text
+
+    def test_a_plain_dot_has_its_score_and_bar(self):
+        assert self.title(render([point(0, score=3.456, bar=5.0)]), "dot") == "score 3.46, bar 5.00"
+
+    def test_a_plain_dot_without_a_bar_has_only_its_score(self):
+        assert self.title(render([point(0, bar=None)]), "dot") == "score 3.00"
+
+    def test_with_attempt_text_a_plain_dot_says_what_was_heard_first(self):
+        svg = render([point(0, text="a fish this big")], show_attempt_text=True)
+        assert self.title(svg, "dot") == "a fish this big\nscore 3.00, bar 5.00"
+
+    def test_with_attempt_text_a_qualifier_says_what_was_heard_first(self):
+        svg = render([point(0, score=7.0, qualified=True, text="a whale this big")], show_attempt_text=True)
+        assert self.title(svg, "hit") == "a whale this big\nscore 7.00, bar 5.00"
+
+    def test_without_attempt_text_no_word_heard_is_in_the_chart(self):
+        svg = render([point(0, text="a fish this big"), point(9, qualified=True, text="a whale this big")])
+        assert "fish" not in svg and "whale" not in svg
+
+    def test_called_without_saying_the_words_stay_out(self):
+        """The chart's own default leans toward privacy: a caller that does not ask gets numbers only."""
+        svg = render_score_chart([point(0, text="a fish this big"), point(9, qualified=True, text="a whale")], None, ChartSettings())
+        assert "fish" not in svg and "whale" not in svg
+
+    def test_the_words_are_escaped(self):
+        words = "<script>alert('x')</script> & more"
+        svg = render([point(0, text=words)], show_attempt_text=True)
+        assert "<script>" not in svg and self.title(svg, "dot") == words + "\nscore 3.00, bar 5.00"
+
+    def test_blank_words_leave_the_numbers_alone(self):
+        assert self.title(render([point(0, text="   ")], show_attempt_text=True), "dot") == "score 3.00, bar 5.00"
+
+    def test_the_words_are_trimmed(self):
+        assert self.title(render([point(0, text="  a fish  ")], show_attempt_text=True), "dot") == "a fish\nscore 3.00, bar 5.00"
+
+
 class TestItIsNumbersOnly:
     def test_the_only_words_in_it_are_the_chart_s_own(self):
-        root = parse(render([point(0, qualified=True), point(5), point(1500)], {0.0: 3}))
+        """By default what was heard stays out, even when the points hold it."""
+        root = parse(render([point(0, qualified=True, text="a secret"), point(5, text="another"), point(1500)], {0.0: 3}))
         texts = [t.text for t in root.iter(NS + "text")]
         assert texts and all(re.fullmatch(r"\d|now|Intervals at approximately [\d.]+ min", text) for text in texts)
         titles = [t.text for t in root.iter(NS + "title")]

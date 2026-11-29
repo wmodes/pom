@@ -46,6 +46,16 @@ class TestAdding:
         assert t.add(6.5, 6.2, 12.5, True) is True
         assert t.recent() == [NotebookEntry(12.5, 6.5, 6.2, True)]
 
+    def test_an_attempt_keeps_what_was_heard(self):
+        t = notebook()
+        t.add(6.5, 6.2, 12.5, True, "a fish this big")
+        assert t.recent() == [NotebookEntry(12.5, 6.5, 6.2, True, text="a fish this big")]
+
+    def test_an_attempt_given_no_words_has_none(self):
+        t = notebook()
+        t.add(3.0, 5.0, 1.0)
+        assert t.recent()[0].text == ""
+
     def test_a_point_is_not_a_qualifier_unless_said_so(self):
         t = notebook()
         t.add(3.0, 5.0, 1.0)
@@ -109,6 +119,14 @@ class TestWhatCannotBeKept:
         assert t.add(5.0, 5.0, at) is True
         assert [entry.at for entry in t.recent()] == [42.0] and len(logged.of(t).warnings()) == 1
         assert logged.of(t).warnings()[0].startswith("ChartNotebook.add was given an at of")
+
+    @pytest.mark.parametrize("text", [None, 7, b"words", ["words"]])
+    def test_text_that_is_not_a_string_is_kept_as_no_words(self, text, logged):
+        """The dot is still drawn; only its words are lost."""
+        t = notebook()
+        assert t.add(5.0, 5.0, 1.0, False, text) is True
+        assert [entry.text for entry in t.recent()] == [""] and len(logged.of(t).warnings()) == 1
+        assert logged.of(t).warnings()[0].startswith("ChartNotebook.add was given a text")
 
     def test_a_score_below_zero_is_zero(self):
         t = notebook()
@@ -231,8 +249,9 @@ class TestBadSettings:
 class TestNothingIsLogged:
     def test_no_value_reaches_the_log_or_the_report(self, logged):
         t = notebook()
-        t.add(7.123456, 6.654321, 99.0, True)
+        t.add(7.123456, 6.654321, 99.0, True, "a secret sentence")
         t.add("secret", 1.0, 1.0)
+        t.add(3.0, 1.0, 100.0, False, b"secret bytes")
         assert "7.123456" not in logged.text() + "\n".join(logged.of(t).lines())
         assert "secret" not in logged.text() + "\n".join(logged.of(t).lines())
 
@@ -333,6 +352,12 @@ class TestTicksAreEntriesToo:
         t.add(3.0, 5.0, 10.0)
         t.add(4.0, 5.0, 200.0)
         assert [tick.at for tick in t.ticks()] == [60.0, 120.0, 180.0]
+
+    def test_a_tick_hears_nothing_whatever_the_attempts_around_it_heard(self):
+        t = with_ticks()
+        t.add(3.0, 5.0, 10.0, False, "a fish")
+        t.add(4.0, 5.0, 200.0, False, "a whale")
+        assert {tick.text for tick in t.ticks()} == {""} and [a.text for a in t.recent()] == ["a fish", "a whale"]
 
     def test_a_tick_carries_the_anchor_score_and_the_bar_at_that_tick(self):
         t = with_ticks(ticks_source=grid(anchor=5.85, bar=lambda at: 7.0 - at / 100.0))

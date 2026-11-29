@@ -1,4 +1,4 @@
-"""The NotebookEntry: one attempt or one tick, as numbers, which is all the chart notebook holds.
+"""The NotebookEntry: one attempt or one tick, which is all the chart notebook holds.
 
 It lives in its own module so that the ChartNotebook (which keeps entries) and the TickWriter (which makes the tick ones) can both use it without
 importing each other. `pom.monitor.chart_notebook` still offers it under the same names.
@@ -12,7 +12,7 @@ TICK = "tick"
 
 @dataclass(frozen=True, slots=True)
 class NotebookEntry:
-    """One attempt or one tick, as numbers.
+    """One attempt (its numbers and what was heard) or one tick (numbers only).
 
     Attributes:
         at: Where in the audio stream it happened, in seconds from the start of listening (for an attempt, where it ended).
@@ -21,10 +21,11 @@ class NotebookEntry:
             stood at that tick (None if there was none).
         qualified: True if an attempt qualified (always False for a tick).
         kind: "attempt" (the default) or "tick".
+        text: What was heard, word for word, for an attempt (the Attempt's `text`); "" for a tick, which hears nothing.
     """
     at: float
     score: float
     bar: Optional[float]
     qualified: bool
     kind: str = ATTEMPT
-
+    text: str = ""

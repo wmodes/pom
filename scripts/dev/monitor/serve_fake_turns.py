@@ -10,7 +10,7 @@ Usage:
     serve_fake_turns.py --live 15          # add a new invented turn every 15 seconds, to watch the page update itself
     serve_fake_turns.py --printer down     # the printer's light: up, waiting, down or none (the default)
     serve_fake_turns.py --light scorer=waiting --light mic=down   # any other light (mic, whisper, scorer, oracle), repeatable
-    serve_fake_turns.py --hide-hinges      # the page with the hinge text hidden (numbers only)
+    serve_fake_turns.py --hide-attempt-text  # the page with the words of every attempt hidden (numbers only)
     serve_fake_turns.py --port 9000 --password hunter2
     serve_fake_turns.py --chart            # also draw the chart: the real BarKeeper and anchor (from config/pom.toml) over invented attempts
     serve_fake_turns.py --chart --quiet-start 12  # ...and nothing is heard for the first 12 stream minutes
@@ -105,9 +105,10 @@ class InventedRoom:
             self.heard += 1
             self.scored += 1
             qualified = ruling is Ruling.QUALIFIED
-            self.notebook.add(score, bar, at, qualified)
+            text = HINGES[self.heard % len(HINGES)]              # what was "heard": the dot's tooltip, and a qualifier's hinge on its turn page
+            self.notebook.add(score, bar, at, qualified, text)
             if qualified:
-                self.history.add(HINGES[self._turns % len(HINGES)], round(score, 2), round(bar, 2) if bar is not None else None,
+                self.history.add(text, round(score, 2), round(bar, 2) if bar is not None else None,
                                  self.keeper.window_size_at(at), at, None)
                 self._turns += 1
             gap = self.rng.uniform(15.0, 70.0)
@@ -125,7 +126,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--port", type=int, default=8080, help="the port to serve on")
     parser.add_argument("--password", default="demo", help="the password for the page")
-    parser.add_argument("--hide-hinges", action="store_true", help="hide the hinge text, as show_hinges = false does")
+    parser.add_argument("--hide-attempt-text", action="store_true", help="hide the words of every attempt, as show_attempt_text = false does")
     parser.add_argument("--live", type=float, default=0.0, metavar="SECONDS", help="add a new invented turn this often")
     parser.add_argument("--printer", choices=[light.value for light in MonitorLight], default="none", help="what the printer's light says on the page")
     parser.add_argument("--light", action="append", default=[], metavar="NAME=STATE", help="set another light, for example scorer=waiting (repeatable); states: up, waiting, down, none")
@@ -146,8 +147,8 @@ def main() -> None:
             parser.error(f"--light {setting!r}: say NAME=STATE with a name from {', '.join(services)} and a state from {', '.join(light.value for light in MonitorLight)}")
         services[name] = MonitorLight(state)
     config = Config.load(ROOT / "config" / "pom.toml")
-    # the password and the hidden hinges are this script's own (its flags), whatever the config says
-    monitor = dataclasses.replace(config.monitor, password=args.password, show_hinges=not args.hide_hinges)
+    # the password and the hidden words are this script's own (its flags), whatever the config says
+    monitor = dataclasses.replace(config.monitor, password=args.password, show_attempt_text=not args.hide_attempt_text)
     if args.chart:
         room = InventedRoom(config, rng, args.speed, quiet_start_minutes=args.quiet_start,
                             history_seconds=None if args.history_minutes is None else args.history_minutes * 60.0)

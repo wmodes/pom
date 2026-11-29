@@ -7,7 +7,13 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Added
+
+- **Every dot on the monitor's chart has a tooltip with what was heard** (2026-11-29, Wes). Hover over a dot, hinge or not, and the browser's tooltip shows the attempt's words, then its score and bar ("score 6.02, bar 6.72"). The ChartNotebook now keeps each attempt's `text` beside its numbers, in memory only, and drops it with the entry when the dot leaves the chart; a tick has none. `render_score_chart` draws both kinds of dot's tooltip from one helper and escapes the words. With the words hidden the tooltips are numbers only, which gives the plain dots a tooltip they did not have. `serve_fake_turns.py --chart` gives its invented attempts sentences, the same one on a qualifier's dot and its turn page. Tests for the notebook, the chart, the site and the builder; 15 mutants, all killed (two survived at first, each now killed by a new test: the chart's own default of no words, and the site's stream-clock path with the words hidden).
+
 ### Changed
+
+- **`[monitor] show_hinges` is renamed `show_attempt_text`** (2026-11-29, Wes), since it now hides the words of every attempt (the hinges on the turn pages and the words in the chart's tooltips), not only the hinges. The playground flag `--hide-hinges` is `--hide-attempt-text`. A config file that still says `show_hinges` gets an unknown-key warning and the default (shown); neither pom1's nor the Mac's private config sets it.
 
 - **The Printer hears with run 11's settings, except the quiet-round pass, which stays on** (2026-11-29, Wes, from the Whisper Bakeoff). The cadence `cut_every_seconds` goes from 5 to 10, `skip_repeats` from true to false, and whisper-server keeps 400 ms of audio around speech (`-vp 400` in `pom-whisper.service`, default 30 ms). `hold_back_seconds` 2 and `room_tone_pass_every` 3 are unchanged. In run 11, against the Printer as it was (run 7): errors about the same, fewer lost starts, about 37% less CPU, more invented words, and sentences heard about 3 to 4 s later. The code's fallback values in `defaults.py` are unchanged. `documentation/testing/Whisper Bakeoff.md` gains Conclusion and Implementation sections and loses the per-minute sentence-delay lists (Wes: they serve no one; `score_wb2.py` still prints them).
 

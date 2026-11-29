@@ -19,7 +19,7 @@ Design decisions, and why:
     real seconds from the Printer's start whichever part asks for it first.
   * A TESTBENCH CAN WATCH. `on_attempt(attempt)` and `on_turn(attempt, result)`, if given, are called after the Printer's own handling of each
     attempt and each turn, so a testbench can print what it sees (the Printer itself never logs what was said) and stop after a few portents.
-  * NOTHING SAID IS KEPT. The monitoring site shows what the config lets it (`show_hinges`) from memory; nothing is logged or written.
+  * NOTHING SAID IS KEPT. The monitoring site shows what the config lets it (`show_attempt_text`) from memory; nothing is logged or written.
 """
 import random
 import time
@@ -361,7 +361,7 @@ class PrinterBuilder:
         self._tally["heard"] += 1
         self._tally["scored"] += attempt.score is not None
         if attempt.score is not None:
-            self.notebook.add(attempt.score, attempt.bar, attempt.heard_at, attempt.is_hinge)
+            self.notebook.add(attempt.score, attempt.bar, attempt.heard_at, attempt.is_hinge, attempt.text)
         if self._on_attempt is not None:
             self._on_attempt(attempt)
 

@@ -39,7 +39,7 @@ def test_the_no_network_guard_refuses_a_request_to_a_model():
 
 
 def an_attempt(score=5.0):
-    return SimpleNamespace(score=score, bar=4.0, heard_at=12.0, is_hinge=False)
+    return SimpleNamespace(text="a fish this big", score=score, bar=4.0, heard_at=12.0, is_hinge=False)
 
 
 class TestEachPartIsBuiltOnceAndOnlyWhenAsked:
@@ -201,6 +201,11 @@ class TestATestbenchCanWatch:
         builder.note(an_attempt())
         builder.turned(an_attempt(), SimpleNamespace(outcome=TurnOutcome.PRINTED))
         assert builder.status_now().attempts_heard == 1 and builder.status_now().attempts_scored == 1
+
+    def test_a_scored_attempt_is_charted_with_what_was_heard(self, tmp_path):
+        builder = PrinterBuilder(config_from(tmp_path, '[terminal]\nmode = "none"\n'))
+        builder.note(an_attempt())
+        assert [(entry.at, entry.score, entry.text) for entry in builder.notebook.recent()] == [(12.0, 5.0, "a fish this big")]
 
     def test_an_unscored_attempt_is_heard_but_not_scored_and_not_charted(self, tmp_path):
         builder = PrinterBuilder(config_from(tmp_path, '[terminal]\nmode = "none"\n'))

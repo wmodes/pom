@@ -47,11 +47,11 @@ def portent(text="The ghosts keep the hours.", cut_off=False):
 MONITOR_FIELDS = {field.name for field in dataclasses.fields(MonitorSettings)}
 
 
-def make(clock=None, show_hinges=True, status=None, history=None, chart=CHART, **options):
+def make(clock=None, show_attempt_text=True, status=None, history=None, chart=CHART, **options):
     """A site with the test password; a `[monitor]` setting given by keyword goes into its settings, anything else to the site itself."""
     clock = clock or Clock()
     history = history if history is not None else TurnHistory(MONITOR, clock=clock)
-    monitor = settings(show_hinges=show_hinges, **{name: options.pop(name) for name in list(options) if name in MONITOR_FIELDS})
+    monitor = settings(show_attempt_text=show_attempt_text, **{name: options.pop(name) for name in list(options) if name in MONITOR_FIELDS})
     site = MonitorSite(history, monitor, chart, status_source=status, clock=clock, **options)
     return site, history, site.app.test_client(), clock
 
@@ -503,10 +503,26 @@ class TestTheChart:
         notebook.add(4.0, 5.0, 2.0)
         assert get(client, "/chart.svg").get_data(as_text=True) != before
 
-    def test_the_chart_is_drawn_even_when_the_hinges_are_hidden(self):
-        notebook, history, client = self.with_notebook(show_hinges=False)
+    def test_the_chart_is_drawn_even_when_the_words_are_hidden(self):
+        notebook, history, client = self.with_notebook(show_attempt_text=False)
         notebook.add(3.0, 5.0, 1.0)
         assert '<svg class="chart"' in get(client, "/").get_data(as_text=True)
+
+    @pytest.mark.parametrize("clocked", [{}, {"stream_now": lambda: 10.0}], ids=["no stream clock", "on the stream clock"])
+    def test_a_dot_s_tooltip_has_what_was_heard(self, clocked):
+        notebook, _, client = self.with_notebook(**clocked)
+        notebook.add(3.0, 5.0, 1.0, False, "a fish this big")
+        assert "<title>a fish this big\nscore 3.00, bar 5.00</title>" in get(client, "/chart.svg").get_data(as_text=True)
+
+    @pytest.mark.parametrize("clocked", [{}, {"stream_now": lambda: 10.0}], ids=["no stream clock", "on the stream clock"])
+    def test_with_the_words_hidden_the_tooltips_are_numbers_only(self, clocked):
+        notebook, _, client = self.with_notebook(show_attempt_text=False, **clocked)
+        notebook.add(3.0, 5.0, 1.0, False, "a fish this big")
+        notebook.add(8.0, 5.0, 2.0, True, "a whale this big")
+        for path in ("/chart.svg", "/"):
+            page = get(client, path).get_data(as_text=True)
+            assert "fish" not in page and "whale" not in page
+        assert "<title>score 3.00, bar 5.00</title>" in get(client, "/chart.svg").get_data(as_text=True)
 
     def test_no_hinge_text_can_reach_the_chart(self):
         notebook, history, client = self.with_notebook()
@@ -776,8 +792,8 @@ class TestTheJsonFeed:
 class TestHidingTheHinges:
     HINGE = "My neighbour owes me forty dollars."
 
-    def pages(self, show_hinges):
-        _, history, client, _ = make(show_hinges=show_hinges)
+    def pages(self, show_attempt_text):
+        _, history, client, _ = make(show_attempt_text=show_attempt_text)
         record = add(history, self.HINGE)
         return (get(client, "/").get_data(as_text=True), get(client, f"/turn/{record.id}").get_data(as_text=True),
                 get(client, "/api/turns").get_data(as_text=True))

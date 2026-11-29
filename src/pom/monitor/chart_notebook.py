@@ -1,9 +1,10 @@
-"""The ChartNotebook: what the chart keeps so it can draw itself later: every attempt's score and the bar it was judged against, and every tick of the anchor.
+"""The ChartNotebook: what the chart keeps so it can draw itself later: every attempt's score, the bar it was judged against and what was heard, and
+every tick of the anchor.
 
-The TurnHistory keeps the words of the hinges (the attempts that qualified). This keeps something lighter for all the others: just numbers, one
-entry per attempt (when it was heard, its score, the bar it had to beat, and whether it qualified) and one per tick (when it fell, the anchor's score,
-and the bar as it stood at that tick), so the page can draw the room's scores and the bar riding above them. No words from the room are kept here,
-so it is safe to show even when hinges are hidden.
+The TurnHistory keeps the hinges (the attempts that qualified) and their turns. This keeps something lighter for every attempt: one entry each (when
+it was heard, its score, the bar it had to beat, whether it qualified, and its words, for the dot's tooltip) and one per tick (when it fell, the anchor's
+score, and the bar as it stood at that tick), so the page can draw the room's scores and the bar riding above them. Whether the words are shown is
+the page's choice (`show_attempt_text`), not this notebook's.
 
 Design decisions, and why:
   * ONE LIST, TWO KINDS. An attempt and a tick carry the same facts (when, a score, the bar then), so both are a NotebookEntry with a `kind`
@@ -20,7 +21,8 @@ Design decisions, and why:
     heard the bar holds them, and a tick's height depends only on scores heard before it, so they are exact. The last minutes of the silence are written
     when the attempt that ends it is heard, and while it is still going `ticks_up_to` works them out fresh for the page. Nothing for the cut is
     written at all: a room quiet for 15 hours would be 900 ticks, none of them on the chart.
-  * NUMBERS ONLY, MEMORY ONLY. An entry is a few numbers. Nothing is written to disk or logged, and a restart empties it.
+  * MEMORY ONLY. An entry is a few numbers and, for an attempt, the words heard. Nothing is written to disk or logged (a warning never quotes the
+    words), and a restart empties it; an entry's words go when it ages off the chart.
   * The time of an entry is the place in the audio (seconds from the start of listening), not the wall clock, so a recording replayed
     faster than real time draws exactly as a live run would. Retention is measured the same way, and in DRAWN time: entries older than
     `max_age_seconds` (the chart's own width) before the newest are dropped when a new one is added, with a silence counted as the width the chart
@@ -47,6 +49,7 @@ from pom.monitor.notebook_entry import ATTEMPT, TICK, NotebookEntry
 from pom.monitor.silence_compressor import SilenceCompressor, SilenceShape
 from pom.monitor.tick_writer import TickWriter
 from pom.value_checker import ValueChecker
+from pom.value_rules import text as any_text
 
 DEBUG = None   # None follows the project debug flag; True/False overrides it for this module
 
@@ -60,7 +63,7 @@ class ChartNotebookError(ValueError):
 
 
 class ChartNotebook:
-    """Keeps the recent attempts and ticks as numbers, oldest first.
+    """Keeps the recent attempts (their numbers and what was heard) and ticks (numbers), oldest first.
 
     Attributes:
         logger: Where this class says what it has to say (a LogRecorder from the Bookkeeper).
@@ -97,15 +100,19 @@ class ChartNotebook:
         self._lock = threading.Lock()
         self._total_added = 0
 
-    def add(self, score: float, bar: Optional[float], at: float, qualified: bool = False) -> bool:
-        """Adds an attempt, after the ticks since the previous one. True if it was kept; False (the log says why) if the score was not a number."""
+    def add(self, score: float, bar: Optional[float], at: float, qualified: bool = False, text: str = "") -> bool:
+        """Adds an attempt, after the ticks since the previous one. True if it was kept; False (the log says why) if the score was not a number.
+
+        `text` is what was heard (the Attempt's `text`), for the dot's tooltip; text that is not a string is kept as "" (no words), with a warning.
+        """
         score = self.check.score(score, method="add", may_be_unscored=False)
         if score is None:
             self.logger.info("so that attempt was not kept")                  # the warning, just above, said why
             return False
         at = self.check.stream_time(at, method="add", argument="at")
         bar = self.check.bar(bar, method="add")
-        attempt = NotebookEntry(at, score, bar, bool(qualified), ATTEMPT)
+        text = self.check(text, any_text(), fallback_value="", method="add", argument="text")
+        attempt = NotebookEntry(at, score, bar, bool(qualified), ATTEMPT, text)
         ticks = self._stretch_ticks(attempt.at)                   # asked for outside the lock: the bar has its own
         head = self._tick_writer.first_minutes(attempt.at)
         with self._lock:

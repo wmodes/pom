@@ -1021,12 +1021,12 @@ def test_the_monitor_defaults_when_nothing_is_set():
     config = Config.load(environ={})
     assert config.monitor == MonitorSettings() and config.problems.ok
     assert (config.monitor.enabled, config.monitor.host, config.monitor.port) == (True, "0.0.0.0", 8080)
-    assert (config.monitor.password, config.monitor.show_hinges, config.monitor.history_seconds) == ("", True, 3600.0)
+    assert (config.monitor.password, config.monitor.show_attempt_text, config.monitor.history_seconds) == ("", True, 3600.0)
 
 
 def test_all_the_monitor_values_are_read_from_the_section(tmp_path):
     from pom.defaults import MonitorSettings
-    text = ('[monitor]\nenabled = true\nhost = "127.0.0.1"\nport = 9090\npassword = "s3cret"\nshow_hinges = false\n'
+    text = ('[monitor]\nenabled = true\nhost = "127.0.0.1"\nport = 9090\npassword = "s3cret"\nshow_attempt_text = false\n'
             'history_seconds = 1800\n')
     config = Config.load(write(tmp_path, text), environ={})
     assert config.monitor == MonitorSettings(True, "127.0.0.1", 9090, "s3cret", False, 1800.0) and config.problems.ok
@@ -1052,17 +1052,17 @@ def test_a_bad_monitor_value_means_the_default_with_a_warning(tmp_path, key, val
 
 
 @pytest.mark.parametrize("value", ["5", '"maybe"', "[true]"])
-def test_a_bad_show_hinges_value_hides_the_hinges_and_warns(tmp_path, value):
-    """A flag that cannot be read leans toward privacy: the hinge text is hidden."""
-    config = Config.load(write(tmp_path, f"[monitor]\nshow_hinges = {value}\n"), environ={})
-    assert config.monitor.show_hinges is False
-    assert len(config.problems.warnings) == 1 and "monitor.show_hinges" in config.problems.warnings[0]
+def test_a_bad_show_attempt_text_value_hides_the_words_and_warns(tmp_path, value):
+    """A flag that cannot be read leans toward privacy: the words of every attempt are hidden."""
+    config = Config.load(write(tmp_path, f"[monitor]\nshow_attempt_text = {value}\n"), environ={})
+    assert config.monitor.show_attempt_text is False
+    assert len(config.problems.warnings) == 1 and "monitor.show_attempt_text" in config.problems.warnings[0]
 
 
 @pytest.mark.parametrize("value,expected", [("true", True), ("false", False), ('"on"', True), ('"no"', False)])
 def test_monitor_flags_take_a_boolean_or_an_on_off_word(tmp_path, value, expected):
-    config = Config.load(write(tmp_path, f"[monitor]\nenabled = {value}\nshow_hinges = {value}\n"), environ={})
-    assert config.monitor.enabled is expected and config.monitor.show_hinges is expected and config.problems.ok
+    config = Config.load(write(tmp_path, f"[monitor]\nenabled = {value}\nshow_attempt_text = {value}\n"), environ={})
+    assert config.monitor.enabled is expected and config.monitor.show_attempt_text is expected and config.problems.ok
 
 
 def test_an_unknown_monitor_key_is_warned_about(tmp_path):

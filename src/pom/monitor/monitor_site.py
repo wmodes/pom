@@ -7,16 +7,17 @@ it and this module only reads.
 
 Design decisions, and why:
   * THE HINGE IS WHAT SOMEONE SAID IN THE ROOM. The page asks for a password (HTTP basic auth, any user name; the password
-    is compared in constant time), the site will not start without one, and `show_hinges=False` hides the hinge text and
-    shows numbers only. Nothing the page shows is stored anywhere but the TurnHistory's memory. The pages are never
+    is compared in constant time), the site will not start without one, and `show_attempt_text=False` hides the words of every
+    attempt (the hinges, and what was heard in the chart's tooltips) and shows numbers only. Nothing the page shows is stored anywhere but
+    memory (the TurnHistory's and the ChartNotebook's). The pages are never
     cached (`Cache-Control: no-store`), so a browser does not keep them.
   * All text is escaped by the template engine (Flask turns on autoescape for these templates), because the hinge and the
     portent are untrusted words. The only script is a few lines inline, and a Content-Security-Policy allows nothing else.
   * The page updates itself: a few lines of script ask `/api/turns` every few seconds, update the numbers in place, and
     reload the page when a newer turn has arrived. There are no websockets. The same feed is a plain JSON document.
   * THE CHART. With a ChartNotebook the page draws the last 30 minutes of scores and the bar above "Turns, newest first" (see
-    score_chart), as inline SVG made on the server; the same script refreshes it from `/chart.svg` on each poll. It is numbers only,
-    so it is drawn whether or not hinges are hidden, and its qualifier dots link to the turn pages.
+    score_chart), as inline SVG made on the server; the same script refreshes it from `/chart.svg` on each poll. Each dot's tooltip
+    is its score and bar, with what was heard above them while `show_attempt_text` is on, and its qualifier dots link to the turn pages.
   * Nothing here may stop the oracle (see pom/__init__.py). A missing password, a port that is taken, or a status function
     that fails is logged (CRITICAL for the first two: the site is not running) and never raises.
     `strict=True` raises MonitorSiteError instead, for tests and dev tools.
@@ -270,7 +271,7 @@ class MonitorSite:
     Attributes:
         logger: Where this class says what it has to say (a LogRecorder from the Bookkeeper).
         app: The Flask application, or None if there is no password (the site cannot run).
-        monitor: The `[monitor]` settings it reads: the password, `show_hinges`, `poll_seconds`, `hinge_snippet_chars` and `password_on_localhost`.
+        monitor: The `[monitor]` settings it reads: the password, `show_attempt_text`, `poll_seconds`, `hinge_snippet_chars` and `password_on_localhost`.
         chart: The `[chart]` settings that shape the chart and say how many minutes it shows.
     """
 
@@ -281,8 +282,8 @@ class MonitorSite:
                  bookkeeper: Optional[Bookkeeper] = None):
         """Args:
             history: Where the turns are read from.
-            monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one. `show_hinges` false hides the
-                hinge text everywhere, leaving numbers only. `password_on_localhost` false lets a request from the Printer's own machine in
+            monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one. `show_attempt_text` false hides the
+                words of every attempt everywhere, leaving numbers only. `password_on_localhost` false lets a request from the Printer's own machine in
                 without the password (see `_from_this_machine`).
             chart: The `[chart]` settings that shape the chart.
             status_source: A function returning the MonitorStatus now; optional.
@@ -384,7 +385,7 @@ class MonitorSite:
         }
 
     def _hinge_text(self, record: TurnRecord, short: bool) -> str:
-        if not self.monitor.show_hinges:
+        if not self.monitor.show_attempt_text:
             return "(hidden)"
         return _snippet(record.hinge, self.monitor.hinge_snippet_chars) if short else record.hinge
 
@@ -406,13 +407,14 @@ class MonitorSite:
             return ""
         links = {record.heard_at: record.id for record in self._history.recent()}
         if self._stream_now is None:
-            return render_score_chart(self._notebook.recent(self.chart.window_minutes * 60.0), links, self.chart)
+            return render_score_chart(self._notebook.recent(self.chart.window_minutes * 60.0), links, self.chart, show_attempt_text=self.monitor.show_attempt_text)
         now = self._stream_now()
         points = self._notebook.recent()
         # the ticks across the whole chart come from the notebook alone: the page never sees the bar, only what the notebook was given to keep
         ticks = [(tick.at, tick.score, tick.bar) for tick in self._notebook.ticks_up_to(now)]
         began_at = self._stream_began_at if self._notebook.holds_everything else None                  # else the start is no longer in what is drawn
-        return render_score_chart(points, links, self.chart, ticks=ticks, now=now, bar_now=self._status().bar, began_at=began_at)
+        return render_score_chart(points, links, self.chart, ticks=ticks, now=now, bar_now=self._status().bar, began_at=began_at,
+                                  show_attempt_text=self.monitor.show_attempt_text)
 
     def _row(self, record: TurnRecord, now: float) -> dict:
         return {"id": record.id, "time": _clock_time(record.at), "ago": _ago(now - record.at),
@@ -501,7 +503,7 @@ class MonitorSite:
                 item = {"id": record.id, "at": record.at, "ago": _ago(now - record.at), "heard_at": record.heard_at,
                         "score": record.score, "bar": record.bar, "window_size": record.window_size,
                         "has_portent": record.portent is not None}
-                if self.monitor.show_hinges:
+                if self.monitor.show_attempt_text:
                     item["hinge"] = record.hinge
                 if record.portent is not None:
                     item.update(portent=record.portent.text, words=record.portent.words, seconds=record.portent.seconds,

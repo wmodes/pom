@@ -264,7 +264,8 @@ class MonitorSettings:
         port: The port it listens on, 1 to 65535.
         password: The site's password. The site does not start while it is empty; set it in config/pom.local.toml,
             which git ignores, never in pom.toml.
-        show_hinges: True shows the hinge (what was said in the room) on the page; False shows numbers only.
+        show_attempt_text: True shows the words of every attempt (what was heard) on the page: the hinge on the turn pages and in the list, and
+            each dot's words in its tooltip on the chart. False shows numbers only.
         history_seconds: How long a turn stays on the page, above 0 (3600 is an hour). Kept in memory only. A turn also stays while its qualifier dot
             is still on the chart, however old it is; the tiles count only turns within this many seconds.
         mic_down_after_seconds: How long without any sound arriving before the mic light goes down, above 0. Longer forgives a hiccup; shorter
@@ -289,7 +290,7 @@ class MonitorSettings:
     host: str = setting("0.0.0.0", text())
     port: int = setting(8080, port_number())
     password: str = setting("", text())
-    show_hinges: bool = setting(True, flag(when_unreadable=False))   # an unreadable flag leans toward privacy: the hinges are hidden
+    show_attempt_text: bool = setting(True, flag(when_unreadable=False))   # an unreadable flag leans toward privacy: the words are hidden
     history_seconds: float = setting(3600.0, above_zero())
     service_check_seconds: float = setting(15.0, above_zero())
     poll_seconds: float = setting(5.0, above_zero())

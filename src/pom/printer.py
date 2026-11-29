@@ -20,7 +20,7 @@ Design decisions, and why:
   * EVERYTHING IS BUILT BY THE PrinterBuilder (pom.printer_builder), which contacts no server, so the whole wiring can be built and inspected
     in a test, and the testbenches build their parts the same way. `build_printer` is the builder's whole Printer. `main` only parses the
     options, builds, installs the signal handlers (SIGTERM from systemd and ctrl-C both stop it cleanly) and runs.
-  * NOTHING SAID IS KEPT. The monitoring site shows what the config lets it (`show_hinges`) from memory; nothing is logged or written.
+  * NOTHING SAID IS KEPT. The monitoring site shows what the config lets it (`show_attempt_text`) from memory; nothing is logged or written.
     The log holds counts, labels and seconds.
   * The microphone can be unplugged: the room is built again by the Conductor each time it ends. A recording ends the run instead.
 """

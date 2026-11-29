@@ -142,7 +142,7 @@ def main() -> None:
     if printer.site is not None:
         monitor = config.monitor
         print(f"  monitoring site: port {monitor.port} on {'this machine' if monitor.host == '0.0.0.0' else monitor.host}  "
-              f"(any user name; the password is [monitor] password; hinges {'shown' if monitor.show_hinges else 'hidden'})")
+              f"(any user name; the password is [monitor] password; attempt text {'shown' if monitor.show_attempt_text else 'hidden'})")
     print("  Listening (the boot slip is typed first, as on the Pi). ctrl-C quits.", flush=True)
 
     def stop_cleanly(signum, frame) -> None:

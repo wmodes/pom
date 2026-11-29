@@ -123,7 +123,7 @@ class TestTheWholePipelineTestbenchIsThePrinter:
     def test_each_attempt_reaches_its_watcher_after_the_printer_counts_it(self, tmp_path):
         from types import SimpleNamespace
         builder, seen = self.built(tmp_path, "--wav", "a.wav")
-        attempt = SimpleNamespace(score=6.0, bar=5.0, heard_at=3.0, is_hinge=False)
+        attempt = SimpleNamespace(text="a fish this big", score=6.0, bar=5.0, heard_at=3.0, is_hinge=False)
         builder.note(attempt)
         assert seen == [attempt] and builder.status_now().attempts_heard == 1
 

@@ -7,6 +7,10 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **The Printer hears with run 11's settings, except the quiet-round pass, which stays on** (2026-11-29, Wes, from the Whisper Bakeoff). The cadence `cut_every_seconds` goes from 5 to 10, `skip_repeats` from true to false, and whisper-server keeps 400 ms of audio around speech (`-vp 400` in `pom-whisper.service`, default 30 ms). `hold_back_seconds` 2 and `room_tone_pass_every` 3 are unchanged. In run 11, against the Printer as it was (run 7): errors about the same, fewer lost starts, about 37% less CPU, more invented words, and sentences heard about 3 to 4 s later. The code's fallback values in `defaults.py` are unchanged. `documentation/testing/Whisper Bakeoff.md` gains Conclusion and Implementation sections and loses the per-minute sentence-delay lists (Wes: they serve no one; `score_wb2.py` still prints them).
+
 ### Added
 
 - **Whisper Bakeoff run 11: padding + hold-back + cadence 10 s together** (2026-11-28, Wes; run that evening, results in the doc). The control's repeat matched the original in every word count on both recordings. The three changes that helped on both recordings, in one run, beside the control run again as a replicate (the first measure of run-to-run noise). `contestant_wb2.py` and `wb2.sh` know run 11; `score_wb2.py` keeps every control run (labelled "0", "0 again") and gave the same tables as before on the 22 runs.

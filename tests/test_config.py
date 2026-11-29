@@ -871,9 +871,11 @@ def test_the_whisper_address_can_come_from_the_environment(tmp_path):
 
 
 def test_the_shipped_config_has_the_known_good_listening_values():
-    """The combination that worked in the room is fragile, so a change to it must be on purpose: change this test with it."""
+    """The combination that worked in the room is fragile, so a change to it must be on purpose: change this test with it.
+    Since the Whisper Bakeoff (2026-11-29) the shipped file differs from the code's fallbacks in two settings, its run 11's."""
     shipped = Config.load(Path(__file__).parent.parent / "config" / "pom.toml", environ={})
-    assert shipped.listening == KNOWN_GOOD and shipped.problems.ok
+    bakeoff = dataclasses.replace(KNOWN_GOOD, cut_every_seconds=10.0, skip_repeats=False)
+    assert shipped.listening == bakeoff and shipped.problems.ok
 
 
 def test_the_shipped_config_finds_the_microphone_by_itself_and_says_how_long_to_wait():
@@ -1009,7 +1011,7 @@ def test_repeats_are_skipped_unless_asked_not_to():
 
 def test_the_shipped_config_sets_skip_repeats():
     path = Path(__file__).parent.parent / "config" / "pom.toml"
-    assert "\nskip_repeats = true\n" in path.read_text(encoding="utf-8")
+    assert "\nskip_repeats = false\n" in path.read_text(encoding="utf-8")
 
 
 # --- The [monitor] section -----------------------------------------------------------------

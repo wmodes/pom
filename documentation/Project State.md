@@ -124,7 +124,7 @@ src/pom/
     audio_deck, mic_deck, wav_deck, mac_mic_deck built the microphone (arecord, read in a thread), a recording replay, and the Mac's microphone through ffmpeg
     whisper_model_client built audio to whisper-server from memory; text or timed segments back
     track_splitter     built   whisper's text -> words / room tone / blanks
-    rolling_cutter     built   whisper's own voice detection cuts the stream, every 5 s
+    rolling_cutter     built   whisper's own voice detection cuts the stream, every 10 s
     eavesdropper       built   joins them: sound in, takes out (a generator the Conductor runs in a thread)
     audio_format       built   16 kHz mono 16-bit, 30 ms frames: the numbers they share
   scoring/

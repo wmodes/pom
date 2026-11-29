@@ -189,8 +189,7 @@ Per run, against the reference (34), on the whole slice (33).
 6. **Wrong words**
    Reference words heard as a different word ("fish" written as "dish"). Lost, invented and wrong together are the whole error picture.
 7. **Median said-to-transcribed time per sentence**
-   From the sentence's end in the recording to the moment its last matched word was written. Also the median per minute of audio: a run
-   that cannot keep up shows as a rising line, which one median for the whole run would hide.
+   From the sentence's end in the recording to the moment its last matched word was written.
 8. **CPU-seconds per second of audio**
 9. **Whisper requests made**
    Cost scales with the request count; it explains 8.
@@ -234,22 +233,6 @@ one word matched, of all the reference's sentences. Sentence delay: seconds, med
 
 Audio lost: run 6, 22.1 s, between minutes 1 and 13.
 
-Sentence delay by minute of audio (median s; "-" is a minute in which no transcribed sentence ended):
-
-- 0 control: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
-- 0 again control: - - 3 7 - - 4 4 10 4 4 4 4 4 5 -
-- 1 padding 400 ms: - - 5 7 - - 4 4 13 5 2 3 5 5 4 -
-- 2 context: - - 10 7 - - 5 4 6 4 2 5 5 6 5 -
-- 3 cadence 10 s: - - 8 12 - - 5 13 6 6 12 8 8 7 7 -
-- 4 cadence 15 s: - - 11 17 - - 15 7 6 5 12 9 10 12 10 -
-- 5 cadence 30 s: - - 15 36 - - 17 12 8 25 12 17 22 15 18 -
-- 6 fixed 5 s window: - - 4 5 - - 3 5 5 4 6 4 4 8 5 -
-- 7 hold-back 2 s: - - 6 7 - - 9 14 5 8 7 8 8 8 15 -
-- 8 repeat skip on: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
-- 9 quiet-round pass on: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
-- 10 room-tone split off: - - 3 7 - - 4 4 10 4 4 3 4 4 5 -
-- 11 padding + hold-back + cadence 10 s: - - 28 15 - - 25 10 6 10 12 11 25 11 14 -
-
 ### November 11, minutes 64 to 79 (1,989 reference words)
 
 | Run | | Words | Sentences | Lost | Lost starts | Invented | Wrong | Sentence delay | CPU-s / audio-s | Requests | Audio lost (s) | Forced cut-offs | Throttled |
@@ -271,18 +254,83 @@ Sentence delay by minute of audio (median s; "-" is a minute in which no transcr
 Audio lost: run 1, 2.8 s at minute 11; run 2, 2.8 s at minute 1; run 3, 0.7 s at minute 11; run 4, 3.1 s at minute 8; run 6, 2.8 s at
 minute 6; run 7, 0.4 s at minute 11; run 11, 2.5 s at minute 6.
 
-Sentence delay by minute of audio (median s; "-" is a minute in which no transcribed sentence ended):
+## Conclusion
 
-- 0 control: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
-- 0 again control: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
-- 1 padding 400 ms: - - 2 4 4 4 5 4 5 4 5 5 8 7 4 -
-- 2 context: - - 7 4 9 7 8 6 7 4 5 3 24 5 4 -
-- 3 cadence 10 s: - - 6 9 6 5 7 7 7 7 7 28 1 8 7 -
-- 4 cadence 15 s: - - 8 7 6 11 7 8 8 10 10 6 9 6 9 -
-- 5 cadence 30 s: - - 24 23 17 21 8 21 13 24 21 32 22 18 8 -
-- 6 fixed 5 s window: - - 5 6 4 7 5 4 4 3 4 4 8 5 8 -
-- 7 hold-back 2 s: - - 7 9 7 8 7 7 7 7 8 6 6 10 7 -
-- 8 repeat skip on: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
-- 9 quiet-round pass on: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
-- 10 room-tone split off: - - 2 4 5 4 4 3 5 3 5 3 5 4 6 -
-- 11 padding + hold-back + cadence 10 s: - - 8 12 9 10 10 11 27 10 10 12 13 22 9 -
+The bakeoff asked two questions: does each of our rules around whisper earn its place, and which settings give the Printer the best
+hearing on pom1, weighing accuracy, how late a sentence is heard, and CPU. Every number below is a pair, October 26 / November 11.
+
+### How far the comparisons can be trusted
+
+Each run differs from the control in exactly one thing, so a difference between a run and the control is caused by that one thing. To
+check how much a run varies by chance alone, the control was run a second time, unchanged. Both runs wrote exactly the same words on both
+recordings, and their delay and CPU differed by less than 2%. A run's result is therefore repeatable, and even small differences between
+runs are real effects of the change, on these two recordings. The one exception is a run that dropped audio (the MicDeck fell behind and
+threw sound away): its accuracy is measured on less sound, which the tables' "Audio lost" column shows.
+
+"Errors" below means lost, invented and wrong words added together, as a share of the reference's words. The control's errors were
+29.2 / 19.7%, its lost starts (the first words after a pause) 11.8 / 11.2%, its median sentence delay 4.2 / 4.2 s, and its CPU 1.48 / 1.49
+CPU-seconds for each second of audio.
+
+### Most of our rules make no measurable difference
+
+Three of our rules changed nothing that could be measured. Turning the repeat skip on, turning the quiet-round pass on, or turning the
+room-tone split off left the words, the delay and the CPU within a word or two of the control. For the room-tone split, that is a real
+result: the split does no harm and no good to speech. For the repeat skip and the quiet-round pass it is not: both act when the room is
+quiet, and both recordings were chosen for dense talk, so neither rule had anything to act on. They remain untested.
+
+Two alternatives to our rules made things worse or no better. A fixed 5-second window, instead of our rolling one, made the most errors (30.6 / 19.8%), used
+about twice the CPU, and on October 26 fell so far behind that 22 seconds of sound were thrown away. Giving whisper the previous text as a
+prompt (context) helped on October 26 (25.8%) and hurt on November 11 (20.1%), and added about 1 s of delay: no clear gain.
+
+### Three changes help, each in its own way, and each has a price
+
+- **Padding 400 ms** (whisper keeps 400 ms of sound around each stretch it hears as speech, instead of 30 ms). The soft first sounds of a
+  sentence are no longer clipped: lost starts fell from 11.8 / 11.2% to 7.6 / 8.3%, the largest gain on that measure. The price, probably
+  because whisper now also hears a little of the noise at the edges, is more invented words (143 / 75 became 180 / 95). Delay and CPU
+  barely moved.
+- **Hold-back 2 s** (a sentence is kept only once it ends at least 2 s before the end of the sound whisper was given, so that whisper has
+  heard what comes after it). Whisper invented about a third fewer words (100 / 48), and errors fell to 27.3 / 16.5%. The price: each
+  sentence is heard about 3 to 4 s later (8.6 / 7.2 s), and the CPU rose about 15%, because the held-back sound is transcribed twice.
+- **Cadence 10 s** (whisper is asked every 10 s of new sound, with more sound each time, instead of every 5 s). With more of each
+  sentence in front of it, whisper made fewer errors of every kind (26.6 / 17.1%), and asked half as often it used about 40% less CPU
+  (0.87 / 0.86). The price: each sentence is heard about 2 to 3 s later (7.6 / 6.5 s). Longer cadences (15 s, 30 s) cut the CPU further
+  but added much more delay (up to 20 s at 30 s) for no clear further gain in accuracy.
+
+### Together, the gains overlap and the prices add up
+
+Run 11 made all three changes at once. Its accuracy is about that of the best single change, not the sum of them: errors 26.1 / 16.4%,
+lost starts 8.4 / 8.0%. Each change fixes some of the same mistakes, so once one has fixed them the others have less left to fix. The
+delays do add: 12.5 / 10.2 s, against the control's 4.2. The CPU savings of the longer cadence mostly survive: 1.09 / 1.07, about a
+quarter less than the control.
+
+Against the Printer as it ran before this bakeoff (the control plus hold-back, which is run 7), run 11 makes about the same number of
+errors overall but different ones: fewer lost starts and wrong words, more invented words. It uses about 37% less CPU and hears each
+sentence about 3 to 4 s later.
+
+### Whisper is not the cause of the long delays
+
+Even the slowest settings tested heard a sentence a median of about 20 seconds after it was said, and the control about 4 seconds. The
+2 to 5 minute delays between something said and a portent printed, seen on pom1, cannot come from whisper hearing too slowly. Where they
+do come from is a separate investigation.
+
+### What this bakeoff did not test
+
+Quiet rooms, where the repeat skip and the quiet-round pass would act; the hearing while the Scorer and the oracle are working on the same
+machine; and other recordings, rooms and microphones. Run 11 also dropped 2.5 s of sound on November 11, as several single changes did
+there: hearing longer windows may let the MicDeck fall behind, which this bakeoff recorded but did not study.
+
+## Implementation
+
+Decided by Wes 2026-11-29: run 11's settings go on the Printer, except that the quiet-round pass stays on (it fires only after rounds with
+nothing heard, so it costs little, and singing is heard only through it).
+
+| Variable | Before | Now | Where |
+|---|---|---|---|
+| 5. Detector padding | 30 ms | 400 ms | `-vp 400` in `scripts/setup/systemd/pom-whisper.service` |
+| 12. Cadence | 5 s | 10 s | `cut_every_seconds` in `config/pom.toml` |
+| 16. Hold-back | 2 s | 2 s (unchanged) | `hold_back_seconds` |
+| 21. Repeat skip | on | off | `skip_repeats` |
+| 22. Quiet-round pass | every 3 | every 3 (unchanged) | `room_tone_pass_every` |
+
+Not measured, to watch on the Printer: whether the quiet-round pass, with the repeat skip off, reports the same invented caption again and
+again in a quiet room; and the audio dropped while whisper works on a longer window (run 11 lost 2.5 s on November 11).

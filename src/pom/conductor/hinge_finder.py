@@ -21,7 +21,9 @@ Design decisions, and why:
     finder's ValueChecker before they go to the BarKeeper or into the Attempt (Design Audit 04 item 3), so every part downstream sees the
     same values: a time below 0 is 0 and one that is not a number is the stream time now (`stream_now`); a score below 0 is 0 and one that
     is not a number is None (unscored). Each with a warning.
-  * What was heard is never logged: the sentences live only in the objects this yields.
+  * What was heard is never logged: the sentences live only in the objects this yields. Each scoring logs numbers only: the kind, how many
+    words, the stream time it was heard at, how long the Scorer took (on the Printer's one clock, `stream_now`) and the ruling, for
+    `scripts/dev/pipeline/report_delays.py`.
   * Every part is passed in, already built (the entry point takes their settings from Config); this module never reads Config.
   * Pausing while the oracle writes and the typewriter prints is the Conductor's job: it calls the Eavesdropper's `pause()`
     when a turn begins and `skip_ahead()` when it ends. The consumer keeps taking from `find()` the whole time, and while the
@@ -57,11 +59,13 @@ class HingeFinder:
             bar_keeper: A BarKeeper that says whether a score is a qualifier.
             listening: The `[listening]` section: `score_room_tone`, True lets room tone be scored and become hinges, False leaves it unscored.
             bookkeeper: The Bookkeeper the entry point built; it hands this class its logger. None (a test or a tool) gives a plain one.
-            stream_now: The stream time now (the Printer's Timekeeper's `now`): the fallback value for a take's time that is not a number.
-                None (a test or a tool) gives a Timekeeper of its own, which runs on real seconds from now.
+            stream_now: The stream time now (the Printer's Timekeeper's `now`): the fallback value for a take's time that is not a number,
+                and the clock that times each scoring for the log. None (a test or a tool) gives a Timekeeper of its own, which runs on real
+                seconds from now.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, debug=DEBUG)
         self.check = ValueChecker(self.logger, "HingeFinder", stream_now)
+        self._stream_now = self.check.stream_now           # the Printer's one clock, for how long each scoring took
         self._eavesdropper = eavesdropper
         self._take_cutter = take_cutter
         self._scorer = scorer
@@ -92,10 +96,13 @@ class HingeFinder:
         bar, held = self._bar_keeper.bar_at(now), self._bar_keeper.window_size_at(now)
         if not score_it:
             return Attempt(text, kind, None, ScoredBy.UNSCORED, None, now, bar, held, self._bar_keeper.counted)
+        started = self._stream_now()
         result = self._scorer.score(clip) if clip is not None else self._scorer.score_text(text, now)
+        scoring_seconds = self._stream_now() - started
         score = self.check.score(result.score, method="find")
         ruling = self._bar_keeper.rule(score, now)
-        self.logger.debug("scored a %s of %d words: %s", kind, len(text.split()), ruling.value)
+        self.logger.info("scored a %s of %d words heard at stream %.1f s in %.1f s: %s", kind, len(text.split()), now, scoring_seconds,
+                         ruling.value)
         return Attempt(text, kind, score, result.scored_by, ruling, now, bar, held, self._bar_keeper.counted)
 
     def close(self) -> None:

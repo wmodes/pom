@@ -258,6 +258,34 @@ class TestClosingAndReporting:
         assert logged.ok()
 
 
+class SlowScorer(FakeScorer):
+    """A FakeScorer whose every scoring takes `seconds` on the clock it was handed, as the scorer model takes real seconds on the Printer's clock."""
+
+    def __init__(self, clock, seconds, scores=None):
+        super().__init__(scores)
+        self.clock, self.seconds = clock, seconds
+
+    def score(self, clip):
+        self.clock[0] += self.seconds
+        return super().score(clip)
+
+
+class TestTheTimingLine:
+    """Each scoring logs, numbers only, for report_delays.py: the kind, the words counted, where it was heard, how long the Scorer took, the ruling."""
+
+    def test_a_scoring_says_where_it_was_heard_and_how_long_it_took(self, logged):
+        clock = [500.0]
+        made = HingeFinder(FakeEavesdropper([segment("The dog barks at ghosts.", ends_at=12.5)]), TakeCutter(ListeningSettings()),
+                           SlowScorer(clock, 1.75), bar_keeper(), ListeningSettings(), stream_now=lambda: clock[0])
+        found(made)
+        assert logged.of(made).infos() == ["scored a speech of 5 words heard at stream 12.5 s in 1.8 s: did not qualify"]
+
+    def test_room_tone_that_is_not_scored_logs_nothing(self, logged):
+        made, _, _ = finder([segment(ends_at=3.0, room_tone=["(dog barks)"])])
+        found(made)
+        assert logged.of(made).infos() == []
+
+
 class TestNothingSaidInTheRoomIsKept:
     def test_what_was_heard_reaches_neither_the_log_nor_the_report(self, logged):
         made, _, _ = finder([segment("My secret is the neighbor.", 10.0, room_tone=("(a secret gunshot)",))],

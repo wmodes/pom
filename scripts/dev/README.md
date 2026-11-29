@@ -24,6 +24,9 @@ and sets up the log with its `debug` setting, so `POM_STRICT=1` and `POM_DEBUG=1
   or a recording (`--wav FILE --speed 6`) goes through the Eavesdropper, the scorer and the BarKeeper, and a hinge that gets the floor is
   written and typed while the Printer is deaf, as on the Pi. `--max-portents N` stops after N; `--monitor` serves the Printer's own
   monitoring site. It needs whisper and both llama-servers running.
+  `report_delays.py` reads the Printer's journal (`journalctl -u pom -o short-iso-precise`, piped in or saved) and prints, for each turn, when its
+  hinge was said and the seconds each stage took (to scoring, scoring, to the floor, writing, printing, said to over), then the whisper requests,
+  the scorings and how far behind the room the hearing ran. Numbers only, from the timing lines the Eavesdropper, HingeFinder and Conductor log.
   `run_printer_with_servers.py` is the test bench for the real thing: it starts whisper and both llama-servers (using any already running), runs `python -m pom` with whatever options you give it
   (`--mac-mic --terminal console`, or `--wav FILE --speed 6 --terminal none`), and stops the servers it started when the Printer ends.
 - `monitor/`: `serve_fake_turns.py` serves the monitoring site with invented turns (`--live 15` adds one every 15 seconds,

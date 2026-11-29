@@ -483,7 +483,7 @@ class TestTheLogs:
             assert wait_for(lambda: "skip_ahead" in ears.events)
         lines = self.lines(logged)
         assert "conductor: starting" in lines
-        assert any("the room's hinge takes the floor (turn 1)" in line for line in lines)
+        assert any("the room's hinge heard at stream 10.0 s takes the floor (turn 1)" in line for line in lines)
         assert any("the floor is free, so the ears open" in line for line in lines)
         assert any(line.startswith("conductor: stopped (1 turns, 0 hinges dropped)") for line in lines)
 

@@ -396,6 +396,50 @@ class TestSettings:
         assert logged.of(make(5)[0]).ok()
 
 
+class SlowWhisper(FakeWhisper):
+    """A FakeWhisper whose every request takes `seconds` on the clock it was handed, as a real one takes real seconds on the Printer's clock."""
+
+    def __init__(self, clock, seconds, *rounds, **options):
+        super().__init__(*rounds, **options)
+        self.clock, self.seconds = clock, seconds
+
+    def segments(self, pcm, offset_s=0.0, vad=True):
+        self.clock[0] += self.seconds
+        return super().segments(pcm, offset_s, vad)
+
+    def text(self, pcm, vad=True):
+        self.clock[0] += self.seconds
+        return super().text(pcm, vad)
+
+
+class TestTheTimingLines:
+    """Numbers only, for report_delays.py: where listening begins, and each whisper request's stream time and how long it took."""
+
+    @staticmethod
+    def timed(seconds, *rounds, texts=(), **options):
+        clock = [100.0]
+        whisper = SlowWhisper(clock, 2.5, *rounds, texts=texts)
+        eavesdropper = Eavesdropper(ScriptedDeck(seconds), whisper, listening_from(options), stream_now=lambda: clock[0], **options)
+        return eavesdropper
+
+    def test_listening_says_where_on_the_stream_it_begins(self, logged):
+        eavesdropper, _, _ = make(5, start_seconds=30.0)
+        hear(eavesdropper)
+        assert logged.of(eavesdropper).infos()[0] == "eavesdropper: listening begins at stream 30.0 s"
+
+    def test_each_round_says_the_stream_time_it_reached_and_how_long_whisper_took(self, logged):
+        eavesdropper = self.timed(5, [seg(0.5, 3.0, "Hello.")])
+        hear(eavesdropper)
+        rounds = [line for line in logged.of(eavesdropper).infos() if line.startswith("whisper: a round")]
+        assert rounds[0] == "whisper: a round to stream 5.0 s answered in 2.5 s with 1 segment(s)"
+
+    def test_the_room_tone_pass_says_how_long_it_took(self, logged):
+        eavesdropper = self.timed(17, texts=[f"(crowd cheers) {NOTE} la la {NOTE}"])
+        hear(eavesdropper)
+        passes = [line for line in logged.of(eavesdropper).infos() if line.startswith("whisper: the room-tone pass")]
+        assert passes == ["whisper: the room-tone pass at stream 15.0 s answered in 2.5 s"]
+
+
 class TestPrivacy:
     def test_what_was_said_never_gets_into_the_report_or_the_log(self, logged):
         eavesdropper, _, _ = make(12, [seg(0.5, 3.0, "abracadabra says the room")], failing=[1])

@@ -7,6 +7,10 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Added
+
+- **Timing lines at each stage, and `report_delays.py` to read them** (2026-11-29, Wes: "insert timing logs at strategic points", on the Printer's one clock). INFO lines, numbers only: the Eavesdropper logs where listening begins on the stream and, for each whisper request, the stream time it reached and how long whisper took; the HingeFinder logs each scoring (kind, words, the stream time it was heard, the Scorer's seconds, the ruling; it was a DEBUG line without the times); the Conductor's "takes the floor" line gains the hinge's stream time. Durations are on the Timekeeper's `now`, which runs on real seconds while a request blocks; no new clocks, settings or pipes between parts. `scripts/dev/pipeline/report_delays.py` joins them with the journal's own wall timestamps: for each turn, when its hinge was said and the seconds to scoring, scoring, to the floor, writing and printing, then the whisper and scoring times and how far behind the room the hearing ran. For Design Audit 04 item 13 and the said-to-printed delays. Tests for each line and the reader; 15 mutants, all killed (three survived at first, each now killed by a new test: a stray turn line after a turn, "said" on the journal's own time zone, and the 90th percentile).
+
 ### Changed
 
 - **The boot slip names the printer it is typed on** (2026-11-29, Wes): in the shipped config its first line is `OKIDATA ML320 - 9-PIN DOT MATRIX` (the Okidata Microline 320 in use now), not `CADETWRITER - IBM-1620`; the other four lines are unchanged. The fallback in `defaults.py` still names the CadetWriter, the terminal the Printer is meant for (Wes: "if you can't use the printer you love, use the printer you're with"). The `[boot_slip]` comments say "the terminal" instead of "the typewriter".

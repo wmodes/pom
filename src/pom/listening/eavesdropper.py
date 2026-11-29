@@ -27,6 +27,10 @@ Two things beyond the cutter, both from the hearing-debug experiment:
     itself, so no state is touched by two threads. (A whisper request already in flight finishes first, and its result is dropped.)
 
 Design decisions, and why:
+  * TIMING LINES, numbers only. `hear()` logs where on the stream listening begins, and each whisper request logs the stream time it
+    reached and how long whisper took (on the Printer's one clock, `stream_now`, which runs on real seconds while a request blocks).
+    The journal's own timestamp on each line is the wall clock, so `scripts/dev/pipeline/report_delays.py` can work out from them how far
+    behind the room the hearing is. Nothing heard is in them.
   * `hear()` is a plain generator, so this module needs no threads and no event loop. It blocks while it waits for sound
     and while whisper works. The Conductor runs it in a thread of its own. A MicDeck reads the microphone in a
     thread of its own, so sound is not lost while the Eavesdropper waits for whisper.
@@ -109,10 +113,12 @@ class Eavesdropper:
             strict: Raise EavesdropperError on any problem instead of logging it; None (the default) follows the project's `strict` setting.
             bookkeeper: The Bookkeeper the entry point built; it hands this class its logger. None (a test or a tool) gives a plain one.
             stream_now: The stream time now (the Printer's Timekeeper's `now`, which has not begun to follow this room yet): the fallback value
-                for a `start_seconds` that is not a number. None (a test or a tool) gives a clock of its own, which begins at 0.
+                for a `start_seconds` that is not a number, and the clock that times each whisper request for the log. None (a test or a tool)
+                gives a clock of its own, which begins at 0.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, EavesdropperError, DEBUG, strict)
         self.check = ValueChecker(self.logger, "Eavesdropper", stream_now)
+        self._stream_now = self.check.stream_now           # the Printer's one clock, for how long each whisper request took
         self._deck, self._client = deck, client
         self.listening = listening
         self._splitter = splitter if splitter is not None else TrackSplitter()
@@ -167,6 +173,7 @@ class Eavesdropper:
         Yields each Take as whisper finishes it, a few seconds after it was said. It blocks while waiting.
         Whatever whisper had not yet finished when the sound ended is yielded last (unless paused).
         """
+        self.logger.info("eavesdropper: listening begins at stream %.1f s", self._cutter.total_seconds)
         try:
             for frame in self._deck.frames():
                 self._last_sound_at = self._wall()
@@ -197,7 +204,10 @@ class Eavesdropper:
 
     def _round(self, final: bool) -> Iterator[Take]:
         """One whisper round: yields what is new in the segments it finished, or tries the room-tone pass."""
+        started = self._stream_now()
         segments = self._cutter.cut(final=final)
+        self.logger.info("whisper: a round to stream %.1f s answered in %.1f s with %d segment(s)", self._cutter.total_seconds,
+                         self._stream_now() - started, len(segments))
         self._note_whisper()
         for segment in segments:
             if self._paused.is_set() or self._skip_wanted.is_set():
@@ -210,7 +220,10 @@ class Eavesdropper:
         elif self.listening.room_tone_pass_every and not self._whisper_down and not self._paused.is_set():
             self._quiet_steps += 1
             if self._quiet_steps % self.listening.room_tone_pass_every == 0:
+                started = self._stream_now()
                 text = self._client.text(self._cutter.recent(self.listening.room_tone_pass_seconds), vad=False)
+                self.logger.info("whisper: the room-tone pass at stream %.1f s answered in %.1f s", self._cutter.total_seconds,
+                                 self._stream_now() - started)
                 item = self._news(self._splitter.split(text, plain_text=False), self._cutter.total_seconds)
                 if item is not None:
                     yield item

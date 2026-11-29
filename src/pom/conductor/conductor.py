@@ -259,7 +259,7 @@ class Conductor:
             self._shut = True
         self._shut_ears()
         self.turns_taken += 1
-        self.logger.info("conductor: the %s's hinge takes the floor (turn %d)", who, self.turns_taken)
+        self.logger.info("conductor: the %s's hinge heard at stream %.1f s takes the floor (turn %d)", who, attempt.heard_at, self.turns_taken)
         self._turns.put((turn, attempt))
 
     # --- The turn thread ------------------------------------------------------------

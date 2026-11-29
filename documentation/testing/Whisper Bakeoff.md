@@ -146,6 +146,8 @@ Telegraphic, each run on both slices. "Control" = every variable at its control 
 - **8** control; repeat skip on.
 - **9** control; quiet-round pass on, every 3, 10 s.
 - **10** control; room-tone split off (captions counted as words).
+- **11** control; padding 400 ms + hold-back 2 s + cadence 10 s (a follow-up after the eleven, Wes 2026-11-28: the three that helped,
+  together). Run on both slices beside the control run again (**0 again**), a replicate that measures run-to-run noise (37).
 
 ## Run plan
 

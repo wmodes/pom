@@ -32,19 +32,28 @@ WB2 = BAKEOFF / "wb2"
 REFERENCES = {"oct26-min61-76": BAKEOFF / "reference" / "oct26-min61-76-dtw-mc0.json",
               "nov11-min64-79": BAKEOFF / "reference" / "nov11-min64-79-dtw-mc0.json"}
 RUN_NAMES = {0: "control", 1: "padding 400 ms", 2: "context", 3: "cadence 10 s", 4: "cadence 15 s", 5: "cadence 30 s",
-             6: "fixed 5 s window", 7: "hold-back 2 s", 8: "repeat skip on", 9: "quiet-round pass on", 10: "room-tone split off"}
+             6: "fixed 5 s window", 7: "hold-back 2 s", 8: "repeat skip on", 9: "quiet-round pass on", 10: "room-tone split off",
+             11: "padding + hold-back + cadence 10 s"}
 
 
 def latest_runs(slice_name: str, smoke: bool):
-    """{run number: its latest complete folder} for a slice."""
-    found = {}
-    for folder in sorted((WB2 / slice_name).glob("run*-*")):
+    """{label: folder} for a slice: each run's latest complete folder, except the control (run 0), every one of whose runs is kept, the
+    first as "0" and each repeat as "0 again" (and so on), so a replicate can be set beside the original."""
+    by_run = {}
+    for folder in sorted((WB2 / slice_name).glob("run*-*")):                   # names sort by run, then by time
         meta, resources = folder / "meta.json", folder / "resources.json"
         if not (meta.exists() and resources.exists() and (folder / "events.jsonl").exists()):
             continue
         if ("smoke" in json.loads(meta.read_text())["audio"]) != smoke:
             continue
-        found[int(re.match(r"run(\d+)-", folder.name).group(1))] = folder
+        by_run.setdefault(int(re.match(r"run(\d+)-", folder.name).group(1)), []).append(folder)
+    found = {}
+    for n, folders in sorted(by_run.items()):
+        if n == 0:
+            for k, folder in enumerate(folders):
+                found["0" + " again" * k] = folder
+        else:
+            found[str(n)] = folders[-1]
     return found
 
 
@@ -102,15 +111,16 @@ def table(slice_name: str, results: dict) -> None:
     print("| Run | | Words | Sentences | Lost | Lost starts | Invented | Wrong | Sentence delay (median s) | CPU-s / audio-s | Requests "
           "| Audio lost (s) | Forced cut-offs | Throttled |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-    for n, r in sorted(results.items()):
+    for label, r in results.items():
+        n = int(label.split()[0])
         cut_offs = r["forced_cut_offs"] if r["guard_fired"] is None else f"{r['forced_cut_offs']} (guard {r['guard_fired']})"
-        print(f"| {n} | {RUN_NAMES[n]} | {r['words_transcribed']} | {r['sentences_transcribed']} of {r['reference_sentences']} "
+        print(f"| {label} | {RUN_NAMES[n]} | {r['words_transcribed']} | {r['sentences_transcribed']} of {r['reference_sentences']} "
               f"| {r['lost_words']} ({r['lost_words_share']:.1%}) | {r['lost_starts_share']:.1%} | {r['invented_words']} | {r['wrong_words']} "
               f"| {r['sentence_delay_median_s']} | {r['cpu_seconds_per_audio_second']} | {r['whisper_requests']} | {r['seconds_of_audio_lost']} "
               f"| {cut_offs} | {'yes' if r['throttled'] else 'no' if r['throttled'] is not None else '?'} |")
     print(f"\nSentence delay by minute of audio (median s), {slice_name}:\n")
-    for n, r in sorted(results.items()):
-        print(f"- {n} {RUN_NAMES[n]}: " + " ".join("-" if d is None else f"{d:.0f}" for d in r["sentence_delay_by_minute_s"]))
+    for label, r in results.items():
+        print(f"- {label} {RUN_NAMES[int(label.split()[0])]}: " + " ".join("-" if d is None else f"{d:.0f}" for d in r["sentence_delay_by_minute_s"]))
 
 
 def main() -> None:
@@ -123,7 +133,7 @@ def main() -> None:
         if not runs:
             print(f"{slice_name}: no runs")
             continue
-        everything[slice_name] = {n: score(folder, reference) for n, folder in runs.items()}
+        everything[slice_name] = {label: score(folder, reference) for label, folder in runs.items()}
         table(slice_name, everything[slice_name])
     (WB2 / ("results-smoke.json" if args.smoke else "results.json")).write_text(json.dumps(everything, indent=2), encoding="utf-8")
 

@@ -17,6 +17,7 @@ The runs (N), each one change from the control:
    7  hold-back 2 s                  the forced cut rides along; its fire count is recorded
    8  repeat skip on                 9  quiet-round pass on (every 3 empty rounds, 10 s)
   10  room-tone split off            PassThroughSplitter: whisper's text is the words, captions and all
+  11  the three that helped, together (a follow-up, Wes 2026-11-28): padding 400 ms (the driver's -vp 400), hold-back 2 s, cadence 10 s
 
 Writes RUN_DIR/events.jsonl (each Take's words and when, from the first frame) and RUN_DIR/meta.json (the run, every [listening] setting
 in force, whisper requests and time, forced cut-offs, the guard's count, and the sound dropped with when). Nothing printed holds the
@@ -50,8 +51,9 @@ DROPS_SAMPLE_SECONDS = 1.0                 # how often the MicDeck's dropped-fra
 CONTROL = {"hold_back_seconds": 0.0, "skip_repeats": False, "room_tone_pass_every": 0}
 # The runs that are the Printer's own code with one setting changed.
 SETTING_RUNS = {3: {"cut_every_seconds": 10.0}, 4: {"cut_every_seconds": 15.0}, 5: {"cut_every_seconds": 30.0},
-                7: {"hold_back_seconds": 2.0}, 8: {"skip_repeats": True}, 9: {"room_tone_pass_every": 3}}
-RUNS = range(11)
+                7: {"hold_back_seconds": 2.0}, 8: {"skip_repeats": True}, 9: {"room_tone_pass_every": 3},
+                11: {"hold_back_seconds": 2.0, "cut_every_seconds": 10.0}}      # run 11 also has the driver's -vp 400
+RUNS = range(12)
 
 
 class CountingClient(WhisperModelClient):

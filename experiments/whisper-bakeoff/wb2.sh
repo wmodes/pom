@@ -4,7 +4,7 @@
 #     nohup experiments/whisper-bakeoff/wb2.sh > data/bakeoffs/whisper/wb2/driver.log 2>&1 &
 #
 # For each slice, each run in the interleaved order, with a rest between runs: a fresh whisper-server on a test port, started with the
-# installed pom-whisper.service's own command line (plus -vp 400 for run 1 only), then contestant_wb2.py and monitor.py. Each run's
+# installed pom-whisper.service's own command line (plus -vp 400 for runs 1 and 11 only), then contestant_wb2.py and monitor.py. Each run's
 # folder gets events.jsonl, meta.json, resources.json, the whisper command line read from the running process, the commit, and the
 # logs. The Printer (pom.service) and its whisper (pom-whisper.service) are stopped first and started again at the end, or on any
 # failure, and checked. The scorer and oracle servers are not touched. Nothing printed holds the room's words.
@@ -87,7 +87,7 @@ for SLICE in $SLICES; do
     mkdir -p "$RUN"
     echo "$COMMIT" > "$RUN/commit.txt"
     PAD=""
-    [ "$N" = 1 ] && PAD="-vp 400"                     # run 1: the detector's padding, the whisper-server's own setting
+    if [ "$N" = 1 ] || [ "$N" = 11 ]; then PAD="-vp 400"; fi   # runs 1 and 11: the detector's padding, the whisper-server's own setting
     # shellcheck disable=SC2086
     $TEST_CMD $PAD > "$RUN/engine.log" 2>&1 &
     ENGINE=$!

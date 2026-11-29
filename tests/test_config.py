@@ -1477,12 +1477,15 @@ def test_a_bad_boot_slip_value_means_the_default_with_a_warning(tmp_path, key, v
     assert len(config.problems.warnings) == 1 and f"boot_slip.{key}" in config.problems.warnings[0]
 
 
-def test_the_committed_config_s_boot_slip_is_the_default_one():
+def test_the_committed_config_s_boot_slip_is_the_default_one_on_the_printer_in_use():
+    """The code's default names the terminal the Printer is meant for (the CadetWriter); the shipped words differ only in naming the
+    printer in use (the Okidata Microline 320, decided 2026-11-29)."""
     from pom.defaults import BootSlipSettings
     path = Path(__file__).resolve().parents[1] / "config" / "pom.toml"
     config = Config.load(path, environ={})
     assert config.problems.ok
-    assert config.boot_slip.text.strip() == BootSlipSettings().text         # the code's default and the shipped words agree
+    in_use = BootSlipSettings().text.replace("CADETWRITER - IBM-1620", "OKIDATA ML320 - 9-PIN DOT MATRIX", 1)
+    assert config.boot_slip.text.strip() == in_use
     assert "{address}" in config.boot_slip.text
 
 

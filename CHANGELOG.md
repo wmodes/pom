@@ -7,6 +7,10 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **The boot slip names the printer it is typed on** (2026-11-29, Wes): in the shipped config its first line is `OKIDATA ML320 - 9-PIN DOT MATRIX` (the Okidata Microline 320 in use now), not `CADETWRITER - IBM-1620`; the other four lines are unchanged. The fallback in `defaults.py` still names the CadetWriter, the terminal the Printer is meant for (Wes: "if you can't use the printer you love, use the printer you're with"). The `[boot_slip]` comments say "the terminal" instead of "the typewriter".
+
 ### Added
 
 - **Design Audit 04 item 13: listening waits on scoring** (2026-11-29, Wes). Hearing, whisper and the Scorer run one after another on the Conductor's room thread, so while a whisper round and its sentences' scoring run no sound is read; the microphone's buffer fills and then loses the oldest sound. Seen on pom1: 8 stretches of lost sound in ten days, against 72 turns. For the rebuild of the listening side (item 12), not before.

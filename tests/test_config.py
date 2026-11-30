@@ -644,12 +644,12 @@ def test_the_committed_config_s_display_is_the_default():
 CHART_GOOD = [("window_minutes", "12", 12.0), ("gridline_every_minutes", "2", 2.0), ("score_max", "10", 10.0),
               ("score_gridlines", "[0, 5, 10]", (0.0, 5.0, 10.0)), ("drawing_width", "600", 600.0), ("drawing_height", "120", 120.0),
               ("margin_left", "30", 30.0), ("margin_right", "0", 0.0), ("margin_top", "0", 0.0), ("margin_bottom", "20", 20.0),
-              ("attempt_dot_radius", "2.5", 2.5), ("qualifier_dot_radius", "6", 6.0), ("bar_line_width", "2", 2.0),
+              ("attempt_dot_radius", "2.5", 2.5), ("qualifier_dot_radius", "6", 6.0), ("dot_hover_radius", "8", 8.0), ("bar_line_width", "2", 2.0),
               ("longest_silence_minutes", "8", 8.0), ("break_mark_size", "9", 9.0), ("break_gap_width", "80", 80.0)]
 CHART_BAD = [("window_minutes", "0"), ("window_minutes", '"30"'), ("window_minutes", "true"), ("gridline_every_minutes", "0"),
              ("score_max", "0"), ("score_max", "nan"), ("score_gridlines", "[]"), ("score_gridlines", '["a"]'), ("score_gridlines", "[1, true]"),
              ("score_gridlines", "5"), ("drawing_width", "0"), ("drawing_height", "-5"), ("margin_left", "-1"), ("margin_right", '"6"'),
-             ("margin_top", "true"), ("margin_top", "-1"), ("margin_right", "-1"), ("margin_bottom", "-1"), ("margin_bottom", "inf"), ("attempt_dot_radius", "0"), ("qualifier_dot_radius", "-2"), ("bar_line_width", '"1.6"'),
+             ("margin_top", "true"), ("margin_top", "-1"), ("margin_right", "-1"), ("margin_bottom", "-1"), ("margin_bottom", "inf"), ("attempt_dot_radius", "0"), ("qualifier_dot_radius", "-2"), ("dot_hover_radius", "0"), ("dot_hover_radius", '"6"'), ("bar_line_width", '"1.6"'),
              ("longest_silence_minutes", "0"), ("longest_silence_minutes", "-5"), ("longest_silence_minutes", '"5"'), ("longest_silence_minutes", "inf"),
              ("break_mark_size", "0"), ("break_mark_size", "-1"), ("break_mark_size", "true"), ("break_gap_width", "0"), ("break_gap_width", '"64"'),
              ("break_gap_width", "nan")]
@@ -661,7 +661,7 @@ def test_the_chart_starts_at_the_old_hard_coded_numbers():
     assert c == ChartSettings() and (c.window_minutes, c.gridline_every_minutes, c.score_max) == (30.0, 5.0, 9.0)
     assert c.score_gridlines == (0.0, 3.0, 6.0, 9.0) and (c.drawing_width, c.drawing_height) == (720.0, 150.0)
     assert (c.margin_left, c.margin_right, c.margin_top, c.margin_bottom) == (24.0, 6.0, 8.0, 18.0)
-    assert (c.attempt_dot_radius, c.qualifier_dot_radius, c.bar_line_width) == (1.8, 4.0, 1.6)
+    assert (c.attempt_dot_radius, c.qualifier_dot_radius, c.bar_line_width, c.dot_hover_radius) == (1.8, 4.0, 1.6, 6.0)
     assert (c.longest_silence_minutes, c.break_mark_size, c.break_gap_width) == (5.0, 6.0, 64.0)
 
 

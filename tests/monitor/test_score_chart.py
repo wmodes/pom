@@ -41,6 +41,11 @@ def find(root, tag, css):
     return [e for e in root.iter(NS + tag) if e.get("class") == css]
 
 
+def tooltip_of(root, css):
+    """The tooltip of the first dot of class `css`: the title of the group that holds it with its hover circle."""
+    return next(g for g in root.iter(NS + "g") if any(c.get("class") == css for c in g.iter(NS + "circle"))).find(NS + "title").text
+
+
 def point(at, score=3.0, bar=5.0, qualified=False, text=""):
     return NotebookEntry(float(at), float(score), None if bar is None else float(bar), qualified, text=text)
 
@@ -206,7 +211,7 @@ class TestTheQualifiers:
     def test_it_links_to_its_page_when_the_record_is_known(self):
         svg = render([point(0), point(900, qualified=True)], {900.0: 17})
         links = [a for a in parse(svg).iter(NS + "a")]
-        assert len(links) == 1 and links[0].get("href") == "/turn/17" and links[0].find(NS + "circle").get("class") == "hit"
+        assert len(links) == 1 and links[0].get("href") == "/turn/17" and [c.get("class") for c in links[0].iter(NS + "circle")] == ["reach", "hit"]
 
     def test_it_has_no_link_when_the_record_is_not_known_yet(self):
         svg = render([point(0), point(900, qualified=True)], {})
@@ -219,12 +224,10 @@ class TestTheQualifiers:
         assert [a.get("href") for a in root.iter(NS + "a")] == ["/turn/5"] and len(find(root, "circle", "hit")) == 2
 
     def test_the_tooltip_has_the_score_and_the_bar(self):
-        hit = find(parse(render([point(0, score=6.987, bar=6.5, qualified=True)])), "circle", "hit")[0]
-        assert hit.find(NS + "title").text == "score 6.99, bar 6.50"
+        assert tooltip_of(parse(render([point(0, score=6.987, bar=6.5, qualified=True)])), "hit") == "score 6.99, bar 6.50"
 
     def test_the_tooltip_without_a_bar_has_only_the_score(self):
-        hit = find(parse(render([point(0, score=6.987, bar=None, qualified=True)])), "circle", "hit")[0]
-        assert hit.find(NS + "title").text == "score 6.99"
+        assert tooltip_of(parse(render([point(0, score=6.987, bar=None, qualified=True)])), "hit") == "score 6.99"
 
     def test_a_qualifier_outside_the_window_is_left_out(self):
         root = parse(render([point(0, qualified=True), point(5000)], {0.0: 1}))
@@ -623,7 +626,7 @@ class TestTheTooltips:
 
     @staticmethod
     def title(svg, css):
-        return find(parse(svg), "circle", css)[0].find(NS + "title").text
+        return tooltip_of(parse(svg), css)
 
     def test_a_plain_dot_has_its_score_and_bar(self):
         assert self.title(render([point(0, score=3.456, bar=5.0)]), "dot") == "score 3.46, bar 5.00"
@@ -717,6 +720,33 @@ class TestEveryNumberIsASetting:
         assert find(root, "circle", "hit")[0].get("r") == "6" and find(root, "path", "bar")[0].get("stroke-width") == "3"
         dot = parse(render([point(0), point(1800, qualified=True)], attempt_dot_radius=2.5))
         assert find(dot, "circle", "dot")[0].get("r") == "2.5"
+
+    def test_the_hover_radius_sets_the_invisible_circle_round_every_dot(self):
+        root = parse(render([point(0), point(1, qualified=True)], dot_hover_radius=9))
+        assert [c.get("r") for c in find(root, "circle", "reach")] == ["9", "9"]
+
+
+class TestTheHoverCircles:
+    """Every dot answers the pointer from `dot_hover_radius` away: an invisible circle in the same group, under the dot, sharing its tooltip."""
+
+    def groups(self, svg):
+        return [g for g in parse(svg).iter(NS + "g")]
+
+    def test_each_dot_and_qualifier_has_its_own_group_with_the_hover_circle_first(self):
+        groups = self.groups(render([point(0), point(1, qualified=True)]))
+        assert [[c.get("class") for c in g.iter(NS + "circle")] for g in groups] == [["reach", "dot"], ["reach", "hit"]]
+
+    def test_the_hover_circle_is_centred_on_its_dot(self):
+        for group in self.groups(render([point(0, score=2.0), point(900, score=7.0, qualified=True)])):
+            reach, dot = list(group.iter(NS + "circle"))
+            assert (reach.get("cx"), reach.get("cy")) == (dot.get("cx"), dot.get("cy"))
+
+    def test_the_hover_circle_is_the_shipped_size(self):
+        assert {c.get("r") for c in find(parse(render([point(0), point(1, qualified=True)])), "circle", "reach")} == {f"{CHART.dot_hover_radius:g}"}
+
+    def test_the_ticks_have_no_hover_circle(self):
+        root = parse(render([], ticks=[(0.0, 3.0, 5.0), (60.0, 3.0, 5.0)], now=60.0))
+        assert len(find(root, "circle", "tick")) == 2 and not find(root, "circle", "reach")
 
     def test_the_longest_silence_sets_which_gaps_are_drawn_short(self):
         pts = [point(0), point(500)]                                                        # 500 s: a silence at 5 minutes, not at 10

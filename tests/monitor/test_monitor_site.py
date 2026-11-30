@@ -1160,6 +1160,11 @@ class TestTheStyleOfTheNewMarks:
         assert ".chart .tick { fill:var(--line); }" in page and ".chart .gap { fill:var(--card); }" in page
         assert ".chart .break { stroke:var(--muted); fill:none; stroke-width:1; }" in page
 
+    def test_the_hover_circle_is_unseen_but_still_catches_the_pointer(self):
+        """With no fill an SVG circle ignores the pointer by default; `pointer-events:all` is what makes it a hover target."""
+        page = get(make(notebook=ChartNotebook(ChartSettings(), MonitorSettings()))[2], "/").get_data(as_text=True)
+        assert ".chart .reach { fill:none; pointer-events:all; }" in page
+
     def test_the_grid_and_the_ticks_use_the_same_variable(self):
         page = get(make(notebook=ChartNotebook(ChartSettings(), MonitorSettings()))[2], "/").get_data(as_text=True)
         assert ".chart .grid, .chart .vgrid { stroke:var(--line); stroke-width:1; }" in page and "fill:var(--line)" in page

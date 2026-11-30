@@ -9,6 +9,14 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **The chart's dots are easier to hover** (2026-11-29, Wes: "make the hitboxes around the dots on the monitor larger"). Every dot, attempt or qualifier,
+  now sits in a group with an invisible circle of the new `[chart]` setting `dot_hover_radius` (6, in the drawing's units, about three times an
+  attempt dot), and the tooltip belongs to the group, so the pointer brings it up from that far off; a linked qualifier can be clicked from there
+  too. The dots are drawn no larger. Where two dots are closer than the radius, the one drawn later wins (qualifiers are drawn last). The page's
+  CSS makes the circle unseen (`fill:none`) but still a target (`pointer-events:all`). The grey anchor ticks have no tooltip, so no circle.
+  Tests: the chart's tooltip tests read the group's title; new tests for the circle's radius, centre, order and the shipped size, the ticks
+  having none, the setting's default, good and bad values, and the page's CSS. Mutation checks: 12 mutants, all killed (2 after the CSS test).
+
 - **Timing lines at each stage, and `report_delays.py` to read them** (2026-11-29, Wes: "insert timing logs at strategic points", on the Printer's one clock). INFO lines, numbers only: the Eavesdropper logs where listening begins on the stream and, for each whisper request, the stream time it reached and how long whisper took; the HingeFinder logs each scoring (kind, words, the stream time it was heard, the Scorer's seconds, the ruling; it was a DEBUG line without the times); the Conductor's "takes the floor" line gains the hinge's stream time. Durations are on the Timekeeper's `now`, which runs on real seconds while a request blocks; no new clocks, settings or pipes between parts. `scripts/dev/pipeline/report_delays.py` joins them with the journal's own wall timestamps: for each turn, when its hinge was said and the seconds to scoring, scoring, to the floor, writing and printing, then the whisper and scoring times and how far behind the room the hearing ran. For Design Audit 04 item 13 and the said-to-printed delays. Tests for each line and the reader; 15 mutants, all killed (three survived at first, each now killed by a new test: a stray turn line after a turn, "said" on the journal's own time zone, and the 90th percentile).
 
 ### Changed

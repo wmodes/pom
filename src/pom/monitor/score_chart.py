@@ -8,6 +8,8 @@
     points to the next, so it slides down through a quiet stretch and rises, steeply, where a qualifier joined it;
   * each qualifier is a larger orange dot, and where its record is known (`qualifier_ids`, by the audio time it was heard) the dot is a link
     to that qualifier's page; its tooltip is the same as any dot's.
+  * every dot, attempt or qualifier, answers the pointer from `dot_hover_radius` away (an invisible circle around it), so a small dot is
+    easy to hover without being drawn any larger;
   * the time axis runs back from now over the last `window_minutes`: "now" at the right, and on the left one note, "Intervals at approximately
     5 min" (the `gridline_every_minutes`), for the vertical lines;
   * a silence longer than `longest_silence_minutes` is drawn that wide, like a broken part in an engineering drawing: its first minutes at true
@@ -23,7 +25,7 @@ Design decisions, and why:
     `show_attempt_text` (the page passes its `[monitor]` setting of that name), so with it off the chart is numbers only. Every
     number in the markup is formatted here, and the words are escaped here, never passed through from outside.
   * It is a pure function that returns a string, so it can be tested exactly and the page can draw it on the server with no script and
-    no charting library. The colours come from the page's own CSS (classes `grid` and `vgrid`, `dot`, `bar`, `hit`, and `key` for text), so the chart
+    no charting library. The colours come from the page's own CSS (classes `grid` and `vgrid`, `dot`, `bar`, `hit`, `reach` for the invisible hover circles, and `key` for text), so the chart
     follows light and dark mode.
   * The scale is fixed (0 to `score_max`) and not fitted to the data, so the bar's height means the same in every room and
     a quiet stretch looks quiet. A score outside it is drawn at the edge.
@@ -69,6 +71,14 @@ def _tooltip(point: NotebookEntry, show_attempt_text: bool) -> str:
         lines.append(html.escape(words))
     lines.append(f"score {point.score:.2f}" + ("" if point.bar is None else f", bar {point.bar:.2f}"))
     return "<title>" + "\n".join(lines) + "</title>"
+
+
+def _reachable_dot(css: str, x: float, y: float, radius: float, hover_radius: float, tooltip: str) -> str:
+    """A dot (class `css`, drawn at `radius`) in a group that carries its tooltip and an invisible circle of `hover_radius`, class `reach`,
+    so the pointer finds the dot from that far off. The tooltip on the group covers both circles; the invisible one comes first, so the
+    dot is drawn over it, and a hover radius smaller than the dot leaves the dot itself as the target."""
+    return (f'<g>{tooltip}<circle class="reach" cx="{x:.1f}" cy="{y:.1f}" r="{hover_radius:g}"/>'
+            f'<circle class="{css}" cx="{x:.1f}" cy="{y:.1f}" r="{radius:g}"/></g>')
 
 
 def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[Mapping[float, int]], chart: ChartSettings,
@@ -130,9 +140,8 @@ def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[
                      f'cy="{_y(score, plot_height, top, chart.score_max):.1f}" r="{chart.attempt_dot_radius:g}"/>')
     for point in shown:
         if not point.qualified:
-            parts.append(f'<circle class="dot" cx="{drawn_x(point.at):.1f}" '
-                         f'cy="{_y(point.score, plot_height, top, chart.score_max):.1f}" r="{chart.attempt_dot_radius:g}">'
-                         f'{_tooltip(point, show_attempt_text)}</circle>')
+            parts.append(_reachable_dot("dot", drawn_x(point.at), _y(point.score, plot_height, top, chart.score_max),
+                                        chart.attempt_dot_radius, chart.dot_hover_radius, _tooltip(point, show_attempt_text)))
     path, previous_bar = [], False
     levels = [(point.at, point.bar) for point in shown] + [(tick[0], tick[2]) for tick in shown_ticks]
     if now is not None and bar_now is not None:
@@ -147,9 +156,8 @@ def render_score_chart(points: Sequence[NotebookEntry], qualifier_ids: Optional[
     if path:
         parts.append(f'<path class="bar" stroke-width="{chart.bar_line_width:g}" d="{" ".join(path)}"/>')
     for point in qualifiers:
-        circle = (f'<circle class="hit" cx="{drawn_x(point.at):.1f}" '
-                  f'cy="{_y(point.score, plot_height, top, chart.score_max):.1f}" r="{chart.qualifier_dot_radius:g}">'
-                  f'{_tooltip(point, show_attempt_text)}</circle>')
+        circle = _reachable_dot("hit", drawn_x(point.at), _y(point.score, plot_height, top, chart.score_max),
+                                chart.qualifier_dot_radius, chart.dot_hover_radius, _tooltip(point, show_attempt_text))
         record = qualifier_ids.get(point.at)
         parts.append(f'<a href="/turn/{int(record)}">{circle}</a>' if record is not None else circle)
     for start, end in squeeze.silences:

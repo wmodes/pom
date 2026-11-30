@@ -473,6 +473,9 @@ class ChartSettings:
         margin_bottom: The space below the plot, 0 or more (the time labels sit there).
         attempt_dot_radius: The radius of the dot for an attempt, above 0.
         qualifier_dot_radius: The radius of the dot for a qualifier, above 0.
+        dot_hover_radius: How far from a dot's centre the pointer brings up its tooltip (and, on a linked qualifier, its link), above 0. It is
+            an invisible circle; the dot is drawn no larger. Higher makes dots easier to hover; where two are closer than this, the one drawn
+            later wins (qualifiers are drawn last).
         bar_line_width: The width of the line that is the bar, above 0.
         longest_silence_minutes: A silence (a stretch with no attempt) longer than this is drawn this wide, with its real length written
             over it, above 0. Higher shows longer silences at their true size; lower squeezes them more and fits more of the room's history in.
@@ -492,6 +495,7 @@ class ChartSettings:
     margin_bottom: float = setting(18.0, not_negative())
     attempt_dot_radius: float = setting(1.8, above_zero())
     qualifier_dot_radius: float = setting(4.0, above_zero())
+    dot_hover_radius: float = setting(6.0, above_zero())
     bar_line_width: float = setting(1.6, above_zero())
     longest_silence_minutes: float = setting(5.0, above_zero())
     break_mark_size: float = setting(6.0, above_zero())

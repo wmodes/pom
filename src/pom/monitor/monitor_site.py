@@ -149,7 +149,7 @@ pre { background:var(--card); border:1px solid var(--line); border-radius:8px; p
 .chartbox { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.4rem .5rem; margin:.6rem 0 .2rem; }
 .chart { width:100%; height:auto; display:block; } .chart .grid, .chart .vgrid { stroke:var(--line); stroke-width:1; }
 .chart .key { fill:var(--muted); font:10px system-ui, sans-serif; } .chart .dot { fill:var(--dot); } .chart .tick { fill:var(--line); } .chart .gap { fill:var(--card); } .chart .break { stroke:var(--muted); fill:none; stroke-width:1; }
-.chart .bar { stroke:var(--bar); fill:none; } .chart .hit { fill:#e8872f; stroke:var(--bg); stroke-width:1; }
+.chart .bar { stroke:var(--bar); fill:none; } .chart .hit { fill:#e8872f; stroke:var(--bg); stroke-width:1; } .chart .reach { fill:none; pointer-events:all; }
 .small { font-size:.8rem; }
 .muted { color: var(--muted); } .facts td:first-child { color:var(--muted); width:11rem; }
 @media (max-width: 40rem) { .hide-narrow { display:none; } }

@@ -493,6 +493,11 @@ attempt_dot_radius = 1.8
 qualifier_dot_radius = 4
 bar_line_width = 1.6
 
+# How far from a dot's centre the pointer brings up its tooltip, in the drawing's units like the radii above (above 0). It is an invisible circle around
+# every dot, attempt or qualifier; the dot itself is drawn no larger. Higher makes dots easier to hover from further off; where two dots are closer than
+# this, the one drawn later wins (qualifiers are drawn last, so they win). Lower needs the pointer nearer the dot.
+dot_hover_radius = 6
+
 
 # ================================================
 # DISPLAY: the kiosk, the monitoring page on a monitor plugged into the Printer

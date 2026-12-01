@@ -5,8 +5,8 @@ filled the log with the same line thousands of times and hid everything else. Co
 whisper, the oracle, ...) would mean writing the same counter again and again. This does it once, for every line any module logs.
 
 THE RULE (the three numbers are settings, `logmute_after_repeats`, `logmute_remind_every_repeats` and `logmute_quiet_seconds` in config/pom.toml):
-  * Two lines are THE SAME MESSAGE when they come from the same logger at the same level and say the same thing once every run of digits is
-    read as `#` (so "not found after 49s" and "not found after 50s" are the same). The digits only decide what counts as the same: a line that
+  * Two lines are THE SAME MESSAGE when they come from the same logger at the same level and say the same thing once every number (with its
+    sign and decimal point) is read as `#` (so "not found after 49s" and "not found after 50.5s" are the same). The numbers only decide what counts as the same: a line that
     goes through prints its own real numbers.
   * The first `logmute_after_repeats` lines of a message go through untouched. The last of them has a second line under it, `LOGMUTE: Last
     message repeating and muted`, and after it the message is muted: its lines are dropped.
@@ -35,7 +35,7 @@ import time
 from typing import Callable, Dict, Tuple
 
 TAG = "LOGMUTE"
-_DIGITS = re.compile(r"[0-9]+")
+_NUMBER = re.compile(r"-?(?:\d+(?:\.\d*)?|\.\d+)")      # a whole number, with its sign and decimal point: 50, -1.5, 2., .5
 _VERDICT = "_logmute_verdict"     # where a record keeps the answer, so a second handler does not count it again
 
 
@@ -94,7 +94,7 @@ class LogMuter(logging.Filter):
         if record.levelno < logging.INFO:
             return True
         text = record.getMessage()
-        key = (record.name, record.levelno, _DIGITS.sub("#", text))
+        key = (record.name, record.levelno, _NUMBER.sub("#", text))
         notes = []
         with self._lock:
             now = self._clock()

@@ -18,6 +18,9 @@ How to work it: one item at a time, with Wes's go on each. Each plan says how th
 touches the system (names, settings, defaults) with one recommendation. Tick the box with the date and the commit. New findings go at
 the bottom with the next number; nothing is renumbered.
 
+*Re-checked 2026-12-01 against the code at a45ac63:* every open item still stands. Line numbers and counts are brought up to date,
+item 6 is corrected (printing after a lost floor is by design; the staleness is the bug), and item 13 gains what has been measured since.
+
 ## The checklist
 
 - [x] **1. The Printer has two clocks** — **done 2026-11-26**: one `Timekeeper` (`src/pom/timekeeper/`) keeps stream time and every part is handed its `now`; before the first room it runs on real seconds from the Printer's start (see CHANGELOG). Original finding (checked). *Principle:* "When several parts must agree on a derived fact … build it once …
@@ -142,33 +145,40 @@ the bottom with the next number; nothing is renumbered.
     places.
 
 - [ ] **6. Nothing notices a thread that hangs** (reported; medium confidence). *Principle:* "A helper must never stop the main work."
-  - **Watched:** the Conductor checks only that its own three threads are alive (`conductor.py:139-141, 172`).
+  - **Watched:** the Conductor checks only that its own three threads are alive (`conductor.py:139-140`, its `_watch` at `:148`).
   - **Unwatched:** five other threads have no watcher: the ServicePoller, the MonitorSite, the mic reader, the ScorerWarmer and the
     BootSlipper.
   - **The traced path:**
     1. The floor watchdog takes the floor back from a hung turn, but cannot free the stuck thread.
-    2. New hinges keep taking the floor and pile up in a queue with no limit (`conductor.py:98, 264`).
+    2. New hinges keep taking the floor and pile up in a queue with no limit (`conductor.py:97, 263`).
     3. When the stuck thread wakes, `take_turn` never checks that its turn still holds the floor.
-    4. Freshness is counted from when the turn left the queue, not from when the hinge was heard (`turn_taker.py:153, 229`).
-    5. A lost floor prints anyway (`turn_taker.py:188-189`).
-    6. So stale portents can be typed while the Printer is listening, which breaks half-duplex.
+    4. Freshness is counted from when the turn left the queue and began writing, not from when the hinge was heard
+       (`turn_taker.py:149, 225`), so a hinge that waited in the queue still counts as fresh.
+    5. So a stale portent, one whose hinge was heard long before, can still be typed.
+  - **Not a bug:** a portent whose floor was lost while it was written is printed anyway, on purpose: "printing has priority" (the
+    TurnTaker's docstring, and its warning at `turn_taker.py:185`). Corrected 2026-12-01: this list first named that as step 5 and said
+    it broke half-duplex. What is wrong is the staleness above, not the printing.
   - **Lifecycles:** thread start and stop are hand-written six times, each with its own join wait (5, 5, 5, 2, 1 and 1 s), none in
-    config.
+    config: module constants (`JOIN_SECONDS` in `conductor.py` and `service_poller.py`, `_STOP_WAIT` in `mic_deck.py`) and literals
+    (`monitor_site.py`, `scorer_warmer.py`, `boot_slipper.py`), against the config hard rule.
 
 - [ ] **7. The monitor is fed five ways and knows how the bar works inside** (reported; medium-high confidence). *Principles:* "a
   display reads only its own data store, never the source behind it"; "a class that must know how another class draws, stores or
   derives things".
   - **The five feeds:**
     1. TurnTaker writes TurnHistory directly (`turn_taker.py:221`).
-    2. The Conductor's `on_attempt` helper feeds the ChartNotebook (`printer.py:259-263`).
-    3. The ChartNotebook calls back into the BarKeeper for ticks while the page is drawn (`chart_notebook.py:168-172`).
-    4. MonitorSite pulls the live bar through `status_now`.
+    2. The Conductor's `on_attempt` feeds the ChartNotebook (now in the PrinterBuilder, `printer_builder.py:364`).
+    3. The ChartNotebook calls back into the BarKeeper for ticks while the page is drawn (its `ticks_source` is the BarKeeper's
+       `ticks_between`, handed in at `printer_builder.py:313`).
+    4. MonitorSite pulls the live bar through the PrinterBuilder's `status_now` (`printer_builder.py:368`).
     5. The decks and the ServicePoller post to the StatusBoard.
   - **Knowledge running both ways:**
     - `Bar` carries a method that exists only for the chart (`bar.py:45`).
     - The notebook's tick design is built around when the bar forgets its scores (`chart_notebook.py:11-14`).
     - The chart's facts are worked out more than once: the silence shape is built for the notebook and again on every draw
-      (`printer.py:232`, `score_chart.py:87`); the chart's time window is applied in three places.
+      (`printer_builder.py:313`, `score_chart.py:113`); the chart's time window is applied in three places (the notebook's keeping,
+      `monitor_site.py:410`, `score_chart.py:104`).
+  - *Line numbers checked 2026-12-01:* item 2 moved the wiring from `printer.py` into the PrinterBuilder; the finding is unchanged.
   - **Consequence:** changing a bar, the chart or a turn means touching code in other layers.
 
 - [ ] **8. Shared small types live in the modules of the classes that make them** (reported; medium confidence). *Principle:* "Shared
@@ -181,20 +191,23 @@ the bottom with the next number; nothing is renumbered.
     - `Passage` in `library/catalog.py`.
   - **Consequence:** `Attempt`, which every later stage uses, pulls in the BarKeeper, the ClipScorer, the TakeCutter and the
     WordTagger. There is no import cycle yet, but the dependencies point sideways.
-  - **The model to follow:** `notebook_entry.py` and `audio_format.py` already do it the right way.
+  - **The model to follow:** `notebook_entry.py` and `audio_format.py` already do it the right way, and `src/pom/vocabulary/` (made in
+    item 5 for `MonitorLight`) is the home for shared small types. All five above were still where listed on 2026-12-01.
 
 - [ ] **9. The score scale has no owner** (reported; medium confidence). *Principle:* "One source of truth."
   - **Where 0 to 9 appears:**
-    - the scorer's digit check (`scorer_model_client.py:93`);
+    - the scorer's digit check (`scorer_model_client.py:86`);
     - `[chart] score_max` and `score_gridlines`, which can be set apart from the scorer;
-    - MovingAverageBar's `DEFAULT_SCORE_RANGE`.
+    - MovingAverageBar's `DEFAULT_SCORE_RANGE` (`moving_average_bar.py:35`).
+  - **Waiting on it:** item 3's table treats an infinite score as None until this item gives the scale a top end.
 
 - [ ] **10. Start-up and packaging don't follow the established patterns** (checked). *Principle:* "Build on [smarter people's] work
   (established patterns, libraries …) rather than reinventing it."
   - **Two start-up designs:** `src/pom/startup.py` (191 lines, with tests) is a stub step-runner that nothing in `src` or `scripts`
-    uses. The real start-up is the health checks in `printer.py` plus the ScorerWarmer and the ServicePoller.
-  - **No package install:** there is none, so 21 scripts and tests edit `sys.path` by hand, each working out its own root.
-    `pip install -e .` with entry points is the standard way.
+    uses (only `tests/test_startup.py` and `tests/test_debug_overrides.py` import it, checked 2026-12-01). The real start-up is the health checks in `printer.py` plus the ScorerWarmer and the ServicePoller.
+  - **No package install:** there is none, so 23 scripts and tests edit `sys.path` by hand, each working out its own root (21 when
+    first counted; 23 on 2026-12-01). `pip install -e .` with entry points is the standard way. `pyproject.toml` holds only the test
+    settings, and its comment, "packaging comes when we deploy to the Pi", is out of date: the Printer runs on the Pi now.
   - **Scattered parts:**
     - `conductor/` holds things that are not conducting: the AddressFinder, the BootSlipper and the KeyboardWatcher.
     - The keyboard is spread over three packages: line editing in `printing/terminal_port.py`, polling in `conductor/`, scoring in
@@ -231,7 +244,8 @@ the bottom with the next number; nothing is renumbered.
     (`test_no_tagger_guesses_names_from_capitals_but_not_the_first_word`, `test_missing_nltk_data_is_reported_not_raised`,
     `test_missing_nltk_data_raises_in_strict_mode`) fail whenever `tests/test_printer_builder.py` runs before them, and pass in the
     suite's usual order, which hides it. Some test leaves state behind (most likely NLTK data loaded or its path set) that makes "no NLTK
-    data" impossible to simulate. Not caused by item 5: it fails with item 5's new tests left out. Fix the leak; then run the suite in a
+    data" impossible to simulate. Not caused by item 5: it fails with item 5's new tests left out. Still failing on 2026-12-01 (`pytest tests/test_printer_builder.py
+    tests/scoring/test_word_tagger.py`: 3 failed). Fix the leak; then run the suite in a
     shuffled order (for example `pytest -p random_order`, if added) to find any others.
 
 - [ ] **12. The earlier audits' corrections were never all finished, and their boxes no longer say what is done** (raised by Wes,
@@ -239,7 +253,7 @@ the bottom with the next number; nothing is renumbered.
   - **What is open** (counted 2026-11-27):
     - `Design Audit 01.md` (Robust Testing) has no boxes; its table marks 10 rows "not tried".
     - `Design Audit 02.md` (Hardening TODO): 31 open boxes, 6 ticked (H2 to H29, and the smaller items at the end).
-    - `Design Audit 03.md` (D1 to D12): 48 open boxes, 15 ticked.
+    - `Design Audit 03.md` (D1 to D12): 48 open boxes, 15 ticked (47 and 16 on 2026-12-01).
   - **Some are done and not ticked.** For example, D1.1 (`listening_to_portent.py --monitor` shows a blank page), D9.1 (the wiring rebuilt by
     hand in the dev scripts) and part of D2.5 (the dead constants `PASSAGES` and `NLTK_DATA`) were all fixed by item 2 of this audit.
   - **Some are the same problem as an item here.** For example, D9.2 and D9.3 (each model client has its own HTTP code; two ways to ask
@@ -255,7 +269,7 @@ the bottom with the next number; nothing is renumbered.
   - **Also here (added 2026-11-28, Wes):** rename `Eavesdropper` to `TranscriptionPipeline` (`src/pom/listening/eavesdropper.py`). Its job
     is the loop that turns sound into transcribed Takes (deck → cutter → whisper → splitter); "Eavesdropper" does not say what it does to
     what. Done at the rebuild after the Whisper Bakeoff (`documentation/testing/Whisper Bakeoff.md`), not before; "transcription" goes in
-    the Lexicon then.
+    the Lexicon then. The bakeoff is finished (2026-11-28, run 11's settings live on pom1), so the rename is no longer waiting on it.
   - **Afterwards** this audit is the one list of what is left, and 01 to 03 are records.
 
 - [ ] **13. Listening waits on scoring: hearing, whisper and the Scorer run one after another on one thread** (raised by Wes,
@@ -264,16 +278,21 @@ the bottom with the next number; nothing is renumbered.
   - **The chain**, all on the Conductor's room thread, each a plain generator pulled by the next:
     1. The Conductor takes attempts from `HingeFinder.find()` (`conductor.py:220-221`).
     2. The HingeFinder takes what was heard from `Eavesdropper.hear()`, cuts it into sentences, and scores each one with a request to the
-       scorer model, then asks the BarKeeper (`hinge_finder.py:76-99`).
-    3. The Eavesdropper reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due (`eavesdropper.py:171-181`).
+       scorer model, then asks the BarKeeper (`hinge_finder.py:75-103`).
+    3. The Eavesdropper reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due (`eavesdropper.py:170-205`).
   - **Consequence:** while a whisper round runs, and while every sentence it produced is scored, no sound is read. The microphone's own
     reader thread keeps recording into a buffer of `[listening] buffer_seconds` (10 s); once that is full the oldest sound is thrown
-    away (`mic_deck.py:129-145`, the warning "sound is arriving faster than it is used"). Sound is heard late while the buffer fills,
+    away (`mic_deck.py:103-144`, the warning "sound is arriving faster than it is used"). Sound is heard late while the buffer fills,
     and lost once it is full. The stream clock counts only the sound read, so lost sound also puts the Printer's clock behind the room.
   - **Seen:** 8 stretches of lost sound on pom1 between 2026-11-19 and 2026-11-29 (6 on 11-19, 2 on 11-25), against 72 turns. The buffer
     caps the backlog at about 10 s, so this alone adds seconds, not the minutes of delay seen; medium-high confidence.
-  - **Not measured:** how long one scorer request takes on pom1, and how often the buffer is near full without overflowing. The Whisper
-    Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
+  - **Measured since** (2026-11-29, pom1's timing lines, `scripts/dev/pipeline/report_delays.py`): one scoring takes a median 1.1 s
+    (26 scorings, longest 1.6 s); a whisper request about 1.9 s (longest 2.2 s); no sound was thrown away that evening. So each
+    sentence holds the hearing for about a second, and a round with speech for about two more.
+  - **Still not measured:** how far behind the room the hearing runs round by round, and how often the buffer is near full without
+    overflowing. The timing lines report it, but the LogMuter mutes the whisper round lines as repeats (they differ only in their
+    numbers), so on 2026-11-29 the journal kept 53 of them out of about 2,000. The Whisper Bakeoff ran the hearing with no Scorer
+    behind it, so its delays leave this out too.
   - **When:** with item 12's rebuild of the listening side (the `TranscriptionPipeline` rename), not before.
 
 ## Small, real bugs (not design problems)
@@ -281,7 +300,8 @@ the bottom with the next number; nothing is renumbered.
 Found along the way; each is a real bug too small to be a design item above.
 
 - [ ] The monitor's turns table runs off the side of a narrow phone screen (seen at 340 px wide, 2026-11-27, while fixing the service
-  lights' wrapping): the page scrolls sideways. The service-lights line wraps now; the table does not.
+  lights' wrapping): the page scrolls sideways. The service-lights line wraps now; the table does not. Still open on 2026-12-01 (the
+  page's CSS has no rule for it; not looked at on a phone).
 
 ## What the reviewers found sound
 

@@ -7,6 +7,21 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **The LogMuter masks a whole number, not each run of digits** (2026-12-01, Wes's regex `-?(?:\d+(?:\.\d*)?|\.\d+)`). Before, `514.3`
+  read as `#.#` and `2` as `#`, so "took 2 s" and "took 2.5 s" were different messages; now any number, with its sign and decimal point,
+  reads as `#`, and the same sentence with any numbers in it is one message. The mask is `_NUMBER` (was `_DIGITS`). Tests: a number is
+  one number whatever its sign or decimal point; the words around the numbers still tell messages apart.
+
+- **Design Audit 04 re-checked against today's code** (2026-12-01, Wes). Every open item (6 to 13, and the narrow-screen bug) still
+  stands. Line numbers and counts updated (items 7 to 13 pointed into `printer.py`, which item 2 moved into the PrinterBuilder). Item 6
+  corrected: printing a portent after its floor was lost is by design ("printing has priority"); the bug is staleness, freshness being
+  counted from when writing began rather than when the hinge was heard. Item 8 names `src/pom/vocabulary/` as the home for shared
+  types; item 10 notes 23 `sys.path` edits and the stale packaging comment in `pyproject.toml`; item 11's order bug still fails; item
+  12's rename is no longer waiting on the Whisper Bakeoff; item 13 gains the scorer's and whisper's measured times on pom1 and notes
+  that the LogMuter mutes the round lines.
+
 ### Added
 
 - **The chart's dots are easier to hover** (2026-11-29, Wes: "make the hitboxes around the dots on the monitor larger"). Every dot, attempt or qualifier,

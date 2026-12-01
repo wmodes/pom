@@ -159,6 +159,21 @@ def test_messages_that_differ_only_in_their_numbers_are_the_same_message():
     assert sent(muter, "Microphone not found after 52s") is None
 
 
+@pytest.mark.parametrize("first, second", [("took 2 s", "took 2.5 s"), ("level -1.5 dB", "level 3 dB"), ("at .5 s", "at 19460.0 s"),
+                                           ("at stream 514.3 s with 0 segment(s)", "at stream 19460.0 s with 3 segment(s)")])
+def test_a_number_is_one_number_whatever_its_sign_or_decimal_point(first, second):
+    """A number is masked whole, sign and decimal point with it, so the same sentence with any numbers in it is the same message."""
+    muter, _ = made(after=1, remind=100)
+    assert sent(muter, first) == [first, MUTING]
+    assert sent(muter, second) is None
+
+
+def test_words_around_the_numbers_still_tell_messages_apart():
+    muter, _ = made(after=1, remind=100)
+    assert sent(muter, "took 2 s") == ["took 2 s", MUTING]
+    assert sent(muter, "took 2 min") == ["took 2 min", MUTING]
+
+
 def test_the_line_that_goes_through_prints_its_own_numbers():
     muter, clock = made(after=2, remind=100, quiet=60.0)
     sent(muter, "Microphone not found after 50s")

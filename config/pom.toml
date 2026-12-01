@@ -35,8 +35,8 @@ log_level = "INFO"
 local_logs = false
 
 # MUTING A MESSAGE THAT KEEPS REPEATING (see src/pom/bookkeeper/log_muter.py). Two lines are the same message when they come from the same part at the
-# same level and say the same thing once every run of digits is read as one ("not found after 49s" and "not found after 50s" are the same). DEBUG lines are
-# never muted. The first `logmute_after_repeats` lines of a message are logged; under the last a line says LOGMUTE: Last message repeating and muted, and
+# same level and say the same thing once every number, with its sign and decimal point, is read as one ("not found after 49s" and "not found after 50.5s"
+# are the same). DEBUG lines are never muted. The first `logmute_after_repeats` lines of a message are logged; under the last a line says LOGMUTE: Last message repeating and muted, and
 # the rest are dropped. A whole number of at least 1. Higher logs more of each repeating message before muting it; lower mutes sooner (1 logs it once).
 logmute_after_repeats = 50
 

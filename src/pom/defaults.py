@@ -18,7 +18,7 @@ Design decisions, and why:
 """
 from dataclasses import dataclass
 
-from pom.setting_rules import (above_zero, any_number, at_least, below_one, count, flag, list_of_numbers, list_of_text, log_level,
+from pom.setting_rules import (above_zero, any_number, at_least, below_one, count, flag, list_of_numbers, list_of_patterns, list_of_text, log_level,
                                nonblank_text, not_negative, one_of, only_characters, percent, port_number, setting, text, whole_at_least,
                                web_address, whole_one_of)
 
@@ -54,6 +54,7 @@ class ProjectSettings:
         logmute_after_repeats: How many lines of one message are logged before it is muted, a whole number of at least 1.
         logmute_remind_every_repeats: Once a message is muted, one line in this many is logged as a reminder, a whole number of at least 1.
         logmute_quiet_seconds: How long a muted message must be silent before it is logged again, above 0.
+        logmute_regex_whitelist: Regular expressions; a line whose message any of them finds (`re.search`) is never muted. Empty mutes as before.
     """
     strict: bool = setting(False, flag())
     debug: bool = setting(False, flag())
@@ -62,6 +63,7 @@ class ProjectSettings:
     logmute_after_repeats: int = setting(50, count())
     logmute_remind_every_repeats: int = setting(500, count())
     logmute_quiet_seconds: float = setting(300.0, above_zero())
+    logmute_regex_whitelist: tuple = setting((), list_of_patterns())
 
 
 @dataclass(frozen=True)

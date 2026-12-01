@@ -64,6 +64,17 @@ def test_the_old_names_still_work():
     assert value_rules.SettingRejected is value_rules.ValueRejected and value_rules.SettingCorrected is value_rules.ValueCorrected
 
 
+@pytest.mark.parametrize("good", [[], ["^a"], ("^whisper: a round ", r"\d+ words", "x|y")])
+def test_a_list_of_patterns_is_text_python_can_compile(good):
+    assert value_rules.list_of_patterns().read(good) == tuple(good)
+
+
+@pytest.mark.parametrize("bad", ["^a", [1], ["^a", None], ["("], ["fine", "[unclosed"], {"a": 1}])
+def test_a_list_of_patterns_refuses_anything_else_and_a_pattern_that_will_not_compile(bad):
+    with pytest.raises(value_rules.ValueRejected):
+        value_rules.list_of_patterns().read(bad)
+
+
 @pytest.mark.parametrize("bad", [[1.0, math.nan], [math.inf], [2, True]])
 def test_a_list_of_numbers_holds_only_real_finite_numbers(bad):
     with pytest.raises(value_rules.ValueRejected):

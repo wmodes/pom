@@ -49,6 +49,18 @@ logmute_remind_every_repeats = 500
 # a flapping fault muted longer; lower lets it speak up again sooner.
 logmute_quiet_seconds = 300
 
+# Lines never muted: regular expressions (Python's `re`), and a line whose message any of them finds is always logged and not counted as a
+# repeat. An empty list mutes as before; a bad pattern makes the whole list empty, with a warning. These are the timing lines (see
+# scripts/dev/pipeline/report_delays.py): each is a measurement, the same sentence with new numbers, so the muter would otherwise drop them.
+# Adding a pattern logs every line it finds, however often; removing one lets the muter treat those lines like any other.
+logmute_regex_whitelist = [
+    '^eavesdropper: listening begins at stream ',
+    '^whisper: a round to stream ',
+    '^whisper: the room-tone pass at stream ',
+    '^scored a \w+ of \d+ words heard at stream ',
+    '''^conductor: the \w+'s hinge heard at stream ''',
+]
+
 
 # ================================================
 # MODELCOMMS: how the Printer talks to its three models

@@ -986,7 +986,7 @@ class TestMain:
         assert conductor.stopped == 1
         assert not any(line.startswith("report:") for line in logged.messages())   # problems are logged when they happen, not again at the end
 
-    def test_one_bookkeeper_is_built_with_the_log_muter_from_the_three_logmute_settings_and_handed_to_the_build(self, monkeypatch, tmp_path):
+    def test_one_bookkeeper_is_built_with_the_log_muter_from_the_four_logmute_settings_and_handed_to_the_build(self, monkeypatch, tmp_path):
         fake = assembled(None, None, FakeConductor())
         monkeypatch.setattr(printer_module, "build_printer", lambda config, options, **kept: fake)
         made, handed = [], []
@@ -1003,7 +1003,8 @@ class TestMain:
         monkeypatch.setattr(printer_module, "build_printer", lambda config, options, **kept: handed.append(kept) or fake)
         monkeypatch.setattr(signal, "signal", lambda *a: None)
         path = tmp_path / "pom.toml"
-        path.write_text("logmute_after_repeats = 7\nlogmute_remind_every_repeats = 9\nlogmute_quiet_seconds = 42\n", encoding="utf-8")
+        path.write_text("logmute_after_repeats = 7\nlogmute_remind_every_repeats = 9\nlogmute_quiet_seconds = 42\n"
+                        "logmute_regex_whitelist = ['^kept']\n", encoding="utf-8")
         printer_module.main(["--config", str(path)])
         assert len(made) == 1 and isinstance(handed[0]["bookkeeper"], RecordingBookkeeper)     # ONE Bookkeeper, and it is the one handed on
         muter = made[0]
@@ -1013,6 +1014,8 @@ class TestMain:
             record = logging.LogRecord("pom.x", logging.WARNING, "f.py", 1, "same", (), None)
             lines.append(muter.filter(record) and record.getMessage())
         assert lines[6].endswith("Last message repeating and muted") and lines[7] is False
+        kept = [muter.filter(logging.LogRecord("pom.x", logging.WARNING, "f.py", 1, "kept", (), None)) for _ in range(9)]
+        assert all(kept)                                     # the whitelist reached the muter
 
     @pytest.mark.parametrize("environ, strict", [({"POM_STRICT": "1"}, True), ({}, False)])
     def test_the_bookkeeper_is_strict_when_the_strict_setting_is_on(self, monkeypatch, tmp_path, environ, strict):

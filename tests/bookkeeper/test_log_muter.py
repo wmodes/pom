@@ -29,9 +29,9 @@ def record(message="the microphone stopped", name="pom.mic", level=logging.WARNI
     return logging.LogRecord(name, level, "mic.py", 1, message, args, None)
 
 
-def made(after=3, remind=4, quiet=300.0):
+def made(after=3, remind=4, quiet=300.0, whitelist=()):
     clock = FakeClock()
-    return LogMuter(after, remind, quiet, clock=clock), clock
+    return LogMuter(after, remind, quiet, clock=clock, whitelist=whitelist), clock
 
 
 def sent(muter, message="the microphone stopped", name="pom.mic", level=logging.WARNING, *args):
@@ -172,6 +172,46 @@ def test_words_around_the_numbers_still_tell_messages_apart():
     muter, _ = made(after=1, remind=100)
     assert sent(muter, "took 2 s") == ["took 2 s", MUTING]
     assert sent(muter, "took 2 min") == ["took 2 min", MUTING]
+
+
+# --- the whitelist ---------------------------------------------------------------------------------
+
+def test_a_whitelisted_line_is_never_muted():
+    muter, _ = made(after=2, remind=100, whitelist=["^whisper: a round "])
+    lines = [sent(muter, f"whisper: a round to stream {n}.0 s answered in 0.1 s") for n in range(10)]
+    assert lines == [[f"whisper: a round to stream {n}.0 s answered in 0.1 s"] for n in range(10)]       # every one, with no LOGMUTE line
+
+
+def test_a_line_the_whitelist_does_not_find_is_muted_as_before():
+    muter, _ = made(after=2, remind=100, whitelist=["^whisper: a round "])
+    assert [sent(muter, "the microphone stopped") for _ in range(3)] == [["the microphone stopped"], ["the microphone stopped", MUTING], None]
+
+
+def test_a_whitelisted_line_is_not_counted_as_a_repeat():
+    """The muter keeps no count for it, so it is never tracked."""
+    muter, _ = made(after=2, remind=100, whitelist=["kept"])
+    for _ in range(5):
+        sent(muter, "a line kept")
+    assert muter.tracked == 0
+    sent(muter, "a line")
+    assert muter.tracked == 1
+
+
+def test_the_whitelist_searches_the_whole_printed_message():
+    """`re.search`, not `re.match`: a pattern with no ^ finds its words anywhere, numbers filled in."""
+    muter, _ = made(after=1, remind=100, whitelist=[r"answered in \d+\.\d s"])
+    assert [sent(muter, "round %d answered in %.1f s", "pom.x", logging.INFO, n, 2.0) for n in range(3)] == [
+        [f"round {n} answered in 2.0 s"] for n in range(3)]
+
+
+def test_any_of_several_patterns_is_enough():
+    muter, _ = made(after=1, remind=100, whitelist=["^alpha", "^beta"])
+    assert sent(muter, "beta 1") == ["beta 1"] and sent(muter, "beta 2") == ["beta 2"]
+
+
+def test_an_empty_whitelist_mutes_as_before():
+    muter, _ = made(after=1, remind=100, whitelist=[])
+    assert sent(muter, "beta 1") == ["beta 1", MUTING] and sent(muter, "beta 2") is None
 
 
 def test_the_line_that_goes_through_prints_its_own_numbers():

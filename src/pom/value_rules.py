@@ -21,6 +21,7 @@ Design decisions, and why:
   * A boolean is never a number here, though Python counts True as 1: `true` where a number belongs is a typo, not a 1.
 """
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional, Sequence
 
@@ -283,6 +284,22 @@ def list_of_text() -> ValueRule:
 
     def read(value):
         if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
+            return tuple(value)
+        raise ValueRejected(wanted)
+    return ValueRule(wanted, read)
+
+
+def list_of_patterns() -> ValueRule:
+    """A list of regular expressions (it may be empty), each one text that Python's `re` can compile; stored as a tuple of the text."""
+    wanted = "a list of regular expressions"
+
+    def read(value):
+        if isinstance(value, (list, tuple)) and all(isinstance(v, str) for v in value):
+            try:
+                for pattern in value:
+                    re.compile(pattern)
+            except re.error:
+                raise ValueRejected(wanted) from None
             return tuple(value)
         raise ValueRejected(wanted)
     return ValueRule(wanted, read)

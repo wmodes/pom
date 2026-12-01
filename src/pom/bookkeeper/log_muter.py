@@ -4,7 +4,8 @@ A fault that goes on (a microphone that is gone, a port that will not open) is l
 filled the log with the same line thousands of times and hid everything else. Counting the repeats in each module (the microphone, the terminal,
 whisper, the oracle, ...) would mean writing the same counter again and again. This does it once, for every line any module logs.
 
-THE RULE (the three numbers are settings, `logmute_after_repeats`, `logmute_remind_every_repeats` and `logmute_quiet_seconds` in config/pom.toml):
+THE RULE (the three numbers are settings, `logmute_after_repeats`, `logmute_remind_every_repeats` and `logmute_quiet_seconds` in config/pom.toml,
+and so is the whitelist, `logmute_regex_whitelist`):
   * Two lines are THE SAME MESSAGE when they come from the same logger at the same level and say the same thing once every number (with its
     sign and decimal point) is read as `#` (so "not found after 49s" and "not found after 50.5s" are the same). The numbers only decide what counts as the same: a line that
     goes through prints its own real numbers.
@@ -16,6 +17,8 @@ THE RULE (the three numbers are settings, `logmute_after_repeats`, `logmute_remi
     stays muted). Its next line goes through as an ordinary line, with `LOGMUTE: Last message repeated N times` under it if lines were dropped,
     and the counting starts again.
   * DEBUG lines are never muted: whoever turned DEBUG on wants all of it.
+  * A line whose message a whitelist pattern finds (`re.search`, on the message as it is printed) is never muted, and is not counted: the
+    timing lines, for one, are measurements, the same sentence with new numbers, and every one is wanted.
 
 The LOGMUTE line is written into the same record as the line it is about, so the two can never be separated, even when two threads log at once.
 A message that never comes back never gets its closing count; that is the price of attaching the count to the next line.
@@ -32,7 +35,7 @@ import re
 import sys
 import threading
 import time
-from typing import Callable, Dict, Tuple
+from typing import Callable, Dict, Sequence, Tuple
 
 TAG = "LOGMUTE"
 _NUMBER = re.compile(r"-?(?:\d+(?:\.\d*)?|\.\d+)")      # a whole number, with its sign and decimal point: 50, -1.5, 2., .5
@@ -57,11 +60,14 @@ class LogMuter(logging.Filter):
         remind_every_repeats: Once muted, one line in this many goes through as a reminder, a whole number of at least 1 (validated by the config).
         quiet_seconds: How long a message must be silent before it is let through again, above 0 (validated by the config).
         clock: Gives the time in seconds; only differences are used. Injected so a test does not wait.
+        whitelist: Regular expressions (validated by the config); a line whose message any of them finds is never muted. Empty, the
+            config's fallback, mutes as before.
     """
 
     def __init__(self, after_repeats: int, remind_every_repeats: int, quiet_seconds: float,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, whitelist: Sequence[str] = ()):
         super().__init__()
+        self._whitelist = [re.compile(pattern) for pattern in whitelist]
         self._after_repeats = after_repeats
         self._remind_every_repeats = remind_every_repeats
         self._quiet_seconds = quiet_seconds
@@ -94,6 +100,8 @@ class LogMuter(logging.Filter):
         if record.levelno < logging.INFO:
             return True
         text = record.getMessage()
+        if any(pattern.search(text) for pattern in self._whitelist):
+            return True
         key = (record.name, record.levelno, _NUMBER.sub("#", text))
         notes = []
         with self._lock:

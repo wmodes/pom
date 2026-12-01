@@ -83,7 +83,7 @@ class Config:
     """The Printer's settings, as read: the top-level keys (`project`) and one settings object per `[section]`, plus what had to be corrected.
 
     Attributes:
-        project: The top-level keys, as a ProjectSettings. `strict`, `debug`, `log_level`, `local_logs` and the three `logmute_` settings
+        project: The top-level keys, as a ProjectSettings. `strict`, `debug`, `log_level`, `local_logs` and the four `logmute_` settings
             are also read straight from the Config.
         modelcomms, scorer, oracle, qualifying, listening, monitor, display, printing, terminal, conductor, boot_slip, chart: Each
             `[section]`, as its settings class from defaults.py.
@@ -147,6 +147,11 @@ class Config:
     def logmute_quiet_seconds(self) -> float:
         """The `logmute_quiet_seconds` setting."""
         return self.project.logmute_quiet_seconds
+
+    @property
+    def logmute_regex_whitelist(self) -> tuple:
+        """The `logmute_regex_whitelist` setting."""
+        return self.project.logmute_regex_whitelist
 
     @property
     def exemplar_range(self) -> tuple:

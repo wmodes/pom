@@ -160,6 +160,42 @@ def test_the_shipped_config_sets_each_logmute_setting(key, text, expected, defau
     assert tomllib.loads(path.read_text(encoding="utf-8")).get(key, default) == default     # commented out, it takes the default
 
 
+# The timing lines as the Printer writes them (the Eavesdropper's, HingeFinder's and Conductor's tests check these words).
+TIMING_LINES = ["eavesdropper: listening begins at stream 0.0 s",
+                "whisper: a round to stream 10.0 s answered in 2.3 s with 1 segment(s)",
+                "whisper: the room-tone pass at stream 15.0 s answered in 2.5 s",
+                "scored a speech of 5 words heard at stream 9.0 s in 1.5 s: qualified",
+                "conductor: the room's hinge heard at stream 9.0 s takes the floor (turn 1)"]
+
+
+def test_the_logmute_whitelist_is_empty_by_default():
+    config = Config.load(environ={})
+    assert config.logmute_regex_whitelist == () and config.problems.ok
+
+
+def test_the_logmute_whitelist_is_read_from_the_file(tmp_path):
+    config = Config.load(write(tmp_path, "logmute_regex_whitelist = ['^whisper: ', '\\d+ words']\n"), environ={})
+    assert config.logmute_regex_whitelist == ("^whisper: ", "\\d+ words") and config.problems.ok
+
+
+@pytest.mark.parametrize("bad", ["'^whisper'", "[1]", "['^a', 2]", "['(']", "true"])
+def test_a_bad_logmute_whitelist_is_empty_with_one_warning(tmp_path, bad):
+    config = Config.load(write(tmp_path, f"logmute_regex_whitelist = {bad}\n"), environ={})
+    assert config.logmute_regex_whitelist == ()
+    assert len(config.problems.warnings) == 1 and "logmute_regex_whitelist" in config.problems.warnings[0]
+
+
+def test_the_shipped_whitelist_finds_every_timing_line_and_nothing_else():
+    import re
+    import tomllib
+    path = Path(__file__).parent.parent / "config" / "pom.toml"
+    patterns = [re.compile(p) for p in tomllib.loads(path.read_text(encoding="utf-8"))["logmute_regex_whitelist"]]
+    assert all(any(p.search(line) for p in patterns) for line in TIMING_LINES)
+    others = ["sound is arriving faster than it is used; dropping the oldest", "turn: printed (writing 76.0 s, printing 4.4 s, 52 words, 289 characters)",
+              "the scorer did not answer (ConnectionError)", "whisper did not answer (Timeout)"]
+    assert not any(p.search(line) for p in patterns for line in others)
+
+
 def test_the_shipped_config_no_longer_has_the_device_search_log_limit():
     import tomllib
     path = Path(__file__).parent.parent / "config" / "pom.toml"

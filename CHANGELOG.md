@@ -7,6 +7,17 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Added
+
+- **`logmute_regex_whitelist`: lines the LogMuter never mutes** (2026-12-01, Wes). A list of regular expressions with the other
+  `logmute_` settings at the top of `config/pom.toml`; a line whose printed message any of them finds (`re.search`) is always logged and
+  never counted as a repeat, like a DEBUG line. The fallback is an empty list (mute as before); a list that is not text, or holds a
+  pattern Python cannot compile, is the empty list with one warning (the new value rule `list_of_patterns`). The shipped list holds the
+  five timing lines, which `report_delays.py` reads: each is a measurement, the same sentence with new numbers, so the muter was
+  dropping all but the first 50 (on 2026-11-29, 53 of about 2,000 whisper round lines reached the journal). Tests: the rule, the
+  setting (default, read, bad values, the shipped list finding every timing line and no other), the muter (never muted, not counted,
+  search not match, any one pattern, empty as before), and the entry point handing it on.
+
 ### Changed
 
 - **The LogMuter masks a whole number, not each run of digits** (2026-12-01, Wes's regex `-?(?:\d+(?:\.\d*)?|\.\d+)`). Before, `514.3`

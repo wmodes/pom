@@ -289,10 +289,26 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
   - **Measured since** (2026-11-29, pom1's timing lines, `scripts/dev/pipeline/report_delays.py`): one scoring takes a median 1.1 s
     (26 scorings, longest 1.6 s); a whisper request about 1.9 s (longest 2.2 s); no sound was thrown away that evening. So each
     sentence holds the hearing for about a second, and a round with speech for about two more.
-  - **Still not measured:** how far behind the room the hearing runs round by round, and how often the buffer is near full without
-    overflowing. The timing lines report it, but the LogMuter mutes the whisper round lines as repeats (they differ only in their
-    numbers), so on 2026-11-29 the journal kept 53 of them out of about 2,000. The Whisper Bakeoff ran the hearing with no Scorer
-    behind it, so its delays leave this out too.
+  - **How far behind the room, measured 2026-12-02** (pom1, 10:37 to 10:55, Wes talking to it; `report_delays.py` on the journal). Until
+    the LogMuter's whitelist (`logmute_regex_whitelist`, 2026-12-01) the round lines were muted as repeats (on 2026-11-29 the journal
+    kept 53 of about 2,000), so this is the first full record. While the room talks, the hearing falls behind, and the backlog reaches
+    the buffer's limit:
+
+    | Measure | Median | 90th percentile | Longest |
+    |---|---|---|---|
+    | Hearing behind the room (71 rounds) | 2.8 s | 6.9 s | 8.5 s |
+    | Whisper request (74) | 2.4 s | 4.5 s | 5.2 s |
+    | Scoring (95) | 1.3 s | 2.2 s | 3.0 s |
+
+    - **Sound thrown away:** 2 stretches in 18 minutes, the backlog passing `buffer_seconds` (10 s). On the quieter evening of
+      2026-11-29 there were none.
+    - **Said to scoring**, the six turns: 4.3 to 18.5 s, growing over the session (12 to 14 s for the first turns, 16.7 and 18.5 s for
+      the last two). The 10 s round and whisper's time account for about 12 s; the rest is the backlog.
+    - **Said to printed:** 63 to 96 s, of which writing is 47 to 72 s, still the largest share.
+    - **Caveat:** "behind" counts sound that was thrown away as waiting, so just after each of the 2 stretches it reads a little high.
+      The median and the trend stand.
+    - **Not yet measured:** a long, busy session (hours, a full room), where the backlog would have longer to build.
+  - The Whisper Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
   - **When:** with item 12's rebuild of the listening side (the `TranscriptionPipeline` rename), not before.
 
 ## Small, real bugs (not design problems)

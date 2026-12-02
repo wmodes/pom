@@ -7,6 +7,12 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **Design Audit 04 item 13 has its first full measurement** (2026-12-02, Wes). With the round lines no longer muted, `report_delays.py`
+  on 18 minutes of pom1 talking: the hearing ran a median 2.8 s behind the room (90th percentile 6.9 s, longest 8.5 s), sound was thrown
+  away twice, and said-to-scoring grew from 12 to 18.5 s over the session. Writing (47 to 72 s) is still the largest share of a turn.
+
 ### Added
 
 - **sysstat records the Pi's memory, swap, paging, disks and CPU** (2026-12-02, Wes). On 2026-12-02 the whole Pi slowed to a crawl

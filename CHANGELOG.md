@@ -9,6 +9,13 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **sysstat records the Pi's memory, swap, paging, disks and CPU** (2026-12-02, Wes). On 2026-12-02 the whole Pi slowed to a crawl
+  after 7 days up (turn 31's "No portent could be had", whisper and logins hanging) until it was power-cycled, and nothing had recorded
+  memory or disk activity, so the cause could not be shown. `scripts/setup/setup-sysstat.sh` (idempotent, run as pi) installs sysstat
+  from apt, turns its collection on and enables its timer (a sample every 10 minutes, the package's default). The Pi setup notes have
+  the morning's timeline, how to read the record with `sar`, and what would point at the models' `mmap` loading. The script is in
+  `tests/scripts/test_services.py`'s executable-and-parses check.
+
 - **`logmute_regex_whitelist`: lines the LogMuter never mutes** (2026-12-01, Wes). A list of regular expressions with the other
   `logmute_` settings at the top of `config/pom.toml`; a line whose printed message any of them finds (`re.search`) is always logged and
   never counted as a repeat, like a DEBUG line. The fallback is an empty list (mute as before); a list that is not text, or holds a

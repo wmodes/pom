@@ -15,6 +15,7 @@ No passwords or Wi-Fi secrets belong in this file.
 | Updates | `apt full-upgrade` done 2026-10-18 (6 packages, no reboot needed) |
 | Bootloader | EEPROM 2026-09-25 (updated 2026-10-18) |
 | Wi-Fi fallback | Comitup 1.47.1 (hotspot `pom1-direct`, portal at `http://10.41.0.1`); tested 2026-10-18 |
+| System record | sysstat (installed 2026-12-02, `scripts/setup/setup-sysstat.sh`): memory, swap, paging, disks and CPU every 10 minutes; see "Recording memory and disk (sysstat)" |
 | Remote access | Tailscale (installed 2026-11-06, `scripts/setup/setup-tailscale.sh`): the monitor and a shell from anywhere, by the name `pom1`; see "Remote access (Tailscale)" |
 | Mic | Audio-Technica ATR4697-USB (omni boundary, **wired** USB-C with USB-A adapter, 1.5 m cable); ordered, not yet tested |
 
@@ -294,6 +295,42 @@ so this is `cage` (a one-window Wayland compositor) running Chromium in kiosk mo
 - **Settings** are in `[display]` in `config/pom.toml` (browser, flags, profile folder). Not yet needed: a zoom, if the page is too small at 1920x1080 on the real screen.
 - **A trap found on the first install:** the cage wiki's unit has `TTYVHangup=yes`; with the `chvt 7` that runs after cage starts, the hang-up fired again and killed cage with SIGHUP (the service "succeeded" and ended at once, with nothing in the log).
   Found with throwaway units (`systemd-run`) that each differed in one thing; the unit now has no `TTYVHangup`, and a test pins it.
+
+## Recording memory and disk (sysstat) (installed 2026-12-02)
+
+**Why.** On the morning of 2026-12-02, after 7 days up, the whole Pi slowed to a crawl. Nothing crashed and nothing was killed for lack
+of memory, but everything that ran got slower, one thing after another:
+
+1. Until about 09:40 all was normal: the scorer read its prompts at 56 to 67 ms a token.
+2. From 09:40 the scorer slowed (110, then 285 ms a token), and the oracle, writing turn 31 from 09:42, timed out at 09:46 after 248 s:
+   the monitor's "No portent could be had for this turn."
+3. After that the microphone dropped sound again and again, whisper stopped answering (10:09), Comitup's call to NetworkManager timed
+   out, the journal stalled for about 40 s in the middle of one message, and SSH logins hung before the login prompt. The Pi still
+   answered ping. It was power-cycled at about 10:17.
+
+The journal shows no out-of-memory kill, no heat or under-voltage warning, and no service restart. Every part slowing at once points at
+the whole machine (memory or the SD card) rather than one model. One possible cause, not shown: the models are loaded with `mmap`, so
+their weights live in the file cache, and if something else needs memory the kernel drops them and reads them back from the SD card,
+which then holds up everything else that touches the card. Nothing was recording memory or disk activity, so that could not be checked.
+
+**What.** `scripts/setup/setup-sysstat.sh` installs sysstat from apt, turns its collection on (`ENABLED="true"` in
+`/etc/default/sysstat`) and enables the `sysstat` service, whose timer takes a sample every 10 minutes (the package's own interval and
+history, unchanged). The record is in `/var/log/sysstat/`, one file per day of the month.
+
+**Reading it** after a slowdown, around the time it began:
+
+```bash
+sar -r -s 09:00:00 -e 10:30:00     # memory: kbavail (available) and kbcached (the file cache, where mmap'd models live)
+sar -B -s 09:00:00 -e 10:30:00     # paging: majflt/s is pages read back from the SD card; a model being reread shows here
+sar -S                             # swap used
+sar -d -p                          # the SD card's activity and wait (await, %util)
+sar -u                             # CPU, including %iowait: waiting for the disk
+sar -r -f /var/log/sysstat/sa02    # another day: sa plus the day of the month
+```
+
+What to look for: available memory falling over the days before (a leak), then major faults and the SD card's wait rising together
+at the slowdown (the models being read back). If that is what it shows, the `mmap` choice (see "Running the Printer as a service") is
+what to revisit; until then it stays as it is.
 
 ## Fan check
 

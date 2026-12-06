@@ -9,6 +9,12 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **Design Audit 04 item 13's measurements are corrected** (2026-12-05, Wes: "accuracy is important"). Read round by round, the
+  2026-12-02 session shows no backlog building up. Each round started on time, and "behind" was whisper's own request time. Sound was
+  lost twice, each time when one round's whisper request and scoring together took longer than the 10 s buffer (about 2.9 and 1.8 s).
+  The rising "behind" and the said-to-scoring that "grew from 12 to 18.5 s", both reported on 2026-12-02, were an error in
+  `report_delays.py`'s measure: after sound is lost, every later round reads high by the amount lost so far. The audit says so now.
+
 - **Design Audit 04 is the one list of what is left; Audits 01 to 03 are records** (2026-12-05, Wes; Audit 04 item 12, done). Every
   box or row still open in 01 to 03 was checked against the code and marked: done, part of an Audit 04 item, still open, or a
   suggested drop. Wes's aim was to kill as many as possible. The 94 open ones came out as:

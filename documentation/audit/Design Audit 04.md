@@ -306,23 +306,33 @@ item 15, and 01 to 03 are records now.
     sentence holds the hearing for about a second, and a round with speech for about two more.
   - **How far behind the room, measured 2026-12-02** (pom1, 10:37 to 10:55, Wes talking to it; `report_delays.py` on the journal). Until
     the LogMuter's whitelist (`logmute_regex_whitelist`, 2026-12-01) the round lines were muted as repeats (on 2026-11-29 the journal
-    kept 53 of about 2,000), so this is the first full record. While the room talks, the hearing falls behind, and the backlog reaches
-    the buffer's limit:
+    kept 53 of about 2,000), so this is the first full record. **Corrected 2026-12-05**, after reading it round by round: the first
+    reading said the hearing fell further behind over the session and the backlog built up to the buffer's limit. It did not.
 
     | Measure | Median | 90th percentile | Longest |
     |---|---|---|---|
-    | Hearing behind the room (71 rounds) | 2.8 s | 6.9 s | 8.5 s |
+    | Hearing behind the room, as `report_delays.py` reports it (71 rounds) | 2.8 s | 6.9 s | 8.5 s |
     | Whisper request (74) | 2.4 s | 4.5 s | 5.2 s |
     | Scoring (95) | 1.3 s | 2.2 s | 3.0 s |
 
-    - **Sound thrown away:** 2 stretches in 18 minutes, the backlog passing `buffer_seconds` (10 s). On the quieter evening of
-      2026-11-29 there were none.
-    - **Said to scoring**, the six turns: 4.3 to 18.5 s, growing over the session (12 to 14 s for the first turns, 16.7 and 18.5 s for
-      the last two). The 10 s round and whisper's time account for about 12 s; the rest is the backlog.
+    - **No backlog at the start of a round.** Before the first sound was lost, "behind" at every round was that round's own whisper
+      request time plus at most 0.2 s: each round started on time. The backlog builds only inside a round, while whisper and then the
+      scorer work, and is read at once when they finish.
+    - **With a 10 s buffer a round cannot run late; the overrun is thrown away instead.** Whatever whisper and the scoring of the round's
+      sentences take beyond 10 s is lost. It happened twice in 18 minutes: at 10:51 a 5.2 s whisper request and 7.7 s scoring 5 sentences
+      (12.9 s, so about 2.9 s lost; the clock shows 2.7), and at 10:53 3.5 s and 8.3 s for 7 sentences (11.8 s; about 1.8 s, the clock
+      shows 1.5). On the quieter evening of 2026-11-29 there were none.
+    - **How busy the hearing was:** whisper and scoring took 40 to 50% of each minute of talk, 68% in the busiest. With a bigger buffer,
+      a heavy round would make the next one start late by its overrun, and the lighter rounds after it would make that up.
+    - **`report_delays.py`'s "behind" is wrong after sound is lost, and stays wrong.** The stream clock counts only the sound read, so
+      every later round reads high by all the sound lost so far: here about 2.7 s after the first stretch and 4.3 s after the second.
+      In the quiet after 10:57, whisper took 0.1 s a round and "behind" stayed at 4.4 s for eight minutes. With that taken out,
+      "behind" was whisper's own request time all session. The table's 90th percentile and longest carry this error.
+    - **Said to scoring**, the six turns: 4.3 to 18.5 s. The last, 18.5 s, includes the 4.3 s error, so it was about 14 s. The spread
+      is the round itself, not a backlog: a sentence waits for its 10 s round (`cut_every_seconds`) to close, one ending in the round's
+      last 2 s (`hold_back_seconds`) waits for the next round, and then comes whisper's time.
     - **Said to printed:** 63 to 96 s, of which writing is 47 to 72 s, still the largest share.
-    - **Caveat:** "behind" counts sound that was thrown away as waiting, so just after each of the 2 stretches it reads a little high.
-      The median and the trend stand.
-    - **Not yet measured:** a long, busy session (hours, a full room), where the backlog would have longer to build.
+    - **Not yet measured:** a long, busy session (hours, a full room), with more sentences in each round.
   - The Whisper Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
   - **Gained from Audit 02** (H4, 2026-12-05): the stream clock counts only the sound read, so lost sound puts it behind the room;
     the consequence above already says so.

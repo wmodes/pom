@@ -9,6 +9,15 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **The monitor's chart keeps a usable height on a phone** (2026-12-05, Wes: "make it a fixed height and scrollable, starting shifted
+  to the right"). The chart used to shrink with the screen, about 70 px tall on a phone. Now it is never less than the new `[chart]`
+  setting `screen_height_pixels` (170) at its own shape (816 px wide); on a narrower screen, a phone either way up or a narrow window,
+  its box scrolls sideways and opens on "now" at the right. 170 is just under the page's full width on a laptop, so there nothing
+  changes (280 was tried first and scrolled on the laptop). The page passes the width to its CSS as `--chart-min-width`, worked out in
+  one place (`MonitorSite._chart_min_width`). The turns table bug in Design Audit 04 is ticked as not reproduced: the table was never
+  the problem on a phone, the chart was. Tests: the width from the height and the drawing's shape, the CSS, the box scrolling and
+  opening at its right end, and the setting's default, good and bad values. Mutation checks: 8 mutants, all killed.
+
 - **Design Audit 04 item 13 has its first full measurement** (2026-12-02, Wes). With the round lines no longer muted, `report_delays.py`
   on 18 minutes of pom1 talking: the hearing ran a median 2.8 s behind the room (90th percentile 6.9 s, longest 8.5 s), sound was thrown
   away twice, and said-to-scoring grew from 12 to 18.5 s over the session. Writing (47 to 72 s) is still the largest share of a turn.

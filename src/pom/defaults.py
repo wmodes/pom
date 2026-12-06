@@ -469,6 +469,9 @@ class ChartSettings:
         score_gridlines: The scores that get a horizontal line and a label, a list of numbers.
         drawing_width: The drawing's own width, in the units its coordinates use (it scales to the width of the page), above 0.
         drawing_height: The drawing's own height, above 0.
+        screen_height_pixels: How tall the chart is on the screen, in screen pixels, above 0. The chart keeps its shape, so it is this
+            height times drawing_width / drawing_height wide; on a screen narrower than that its box scrolls sideways, opening on "now" at
+            the right. On a wider screen it fills the width and is a little taller. Higher shows more detail and less of the window at once.
         margin_left: The space left of the plot, 0 or more (the score labels sit there).
         margin_right: The space right of the plot, 0 or more.
         margin_top: The space above the plot, 0 or more.
@@ -491,6 +494,7 @@ class ChartSettings:
     score_gridlines: tuple = setting((0.0, 3.0, 6.0, 9.0), list_of_numbers())
     drawing_width: float = setting(720.0, above_zero())
     drawing_height: float = setting(150.0, above_zero())
+    screen_height_pixels: float = setting(170.0, above_zero())
     margin_left: float = setting(24.0, not_negative())
     margin_right: float = setting(6.0, not_negative())
     margin_top: float = setting(8.0, not_negative())

@@ -542,6 +542,34 @@ class TestTheChart:
         assert "connect-src 'self'" in csp and "default-src 'none'" in csp
 
 
+class TestTheChartsHeightOnScreen:
+    """The chart is `screen_height_pixels` tall at its own shape; narrower screens scroll its box sideways, opening on "now"."""
+
+    @staticmethod
+    def page(chart=None):
+        notebook = ChartNotebook(ChartSettings(), MonitorSettings())
+        notebook.add(3.0, 5.0, 10.0)
+        options = {} if chart is None else {"chart": chart}
+        return get(make(notebook=notebook, **options)[2], "/").get_data(as_text=True)
+
+    def test_the_chart_is_never_narrower_than_its_height_at_its_own_shape(self):
+        """170 px tall at 720 by 150 is 816 px wide."""
+        assert 'class="chartbox" style="--chart-min-width: 816px"' in self.page()
+
+    def test_the_width_follows_the_height_and_the_drawing_s_shape(self):
+        page = self.page(ChartSettings(screen_height_pixels=200, drawing_width=600, drawing_height=100))
+        assert 'style="--chart-min-width: 1200px"' in page
+
+    def test_the_chart_takes_that_width_and_keeps_its_shape(self):
+        assert ".chart { width:100%; min-width:var(--chart-min-width, 0); height:auto; display:block; }" in self.page()
+
+    def test_its_box_scrolls_sideways_when_the_screen_is_narrower(self):
+        assert "margin:.6rem 0 .2rem; overflow-x:auto; }" in self.page()
+
+    def test_the_box_opens_on_now_at_its_right_end(self):
+        assert "chartBox.scrollLeft = chartBox.scrollWidth;" in self.page()
+
+
 class TestTheThemeIcon:
     """An icon in the top right flips the page between light and dark, and the browser remembers the choice."""
 

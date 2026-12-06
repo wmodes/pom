@@ -500,6 +500,13 @@ margin_right = 6
 margin_top = 8
 margin_bottom = 18
 
+# How tall the chart is on the screen, in screen pixels (above 0). The chart keeps its shape, so it is this height times drawing_width / drawing_height
+# wide: 170 is about 820 pixels, just under the monitoring page's full width on a laptop, so there it does not scroll. On a narrower screen (a phone,
+# either way up, or a narrow window) the chart's box scrolls sideways and opens on "now" at the right; swipe or scroll left to go back. On a wider
+# screen it fills the width, a little taller. Higher shows more detail and less of the window at once, and scrolls on more screens; lower shows more
+# of it, smaller.
+screen_height_pixels = 170
+
 # The radius of the dot for an attempt, of the larger dot for a qualifier, and the width of the line that is the bar (all above 0).
 attempt_dot_radius = 1.8
 qualifier_dot_radius = 4

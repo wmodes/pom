@@ -315,9 +315,10 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
 
 Found along the way; each is a real bug too small to be a design item above.
 
-- [ ] The monitor's turns table runs off the side of a narrow phone screen (seen at 340 px wide, 2026-11-27, while fixing the service
-  lights' wrapping): the page scrolls sideways. The service-lights line wraps now; the table does not. Still open on 2026-12-01 (the
-  page's CSS has no rule for it; not looked at on a phone).
+- [x] The monitor's turns table runs off the side of a narrow phone screen (seen at 340 px wide, 2026-11-27, while fixing the service
+  lights' wrapping): the page scrolls sideways. The service-lights line wraps now; the table does not. **Not reproduced, 2026-12-05**:
+  Wes found the turns table whole on an iPhone and at very narrow widths in the browser's developer view. What was too small on a phone
+  was the chart, which shrank with the screen; it now keeps `[chart] screen_height_pixels` and scrolls sideways (see CHANGELOG).
 
 ## What the reviewers found sound
 

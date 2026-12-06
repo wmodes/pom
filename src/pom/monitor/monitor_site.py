@@ -146,8 +146,8 @@ table { width:100%; border-collapse: collapse; background:var(--card); border:1p
 th, td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--line); vertical-align: top; }
 th { color:var(--muted); font-weight:600; font-size:.85rem; } td.num { text-align:right; font-variant-numeric: tabular-nums; }
 pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; white-space: pre-wrap; word-wrap: break-word; font: inherit; }
-.chartbox { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.4rem .5rem; margin:.6rem 0 .2rem; }
-.chart { width:100%; height:auto; display:block; } .chart .grid, .chart .vgrid { stroke:var(--line); stroke-width:1; }
+.chartbox { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.4rem .5rem; margin:.6rem 0 .2rem; overflow-x:auto; }
+.chart { width:100%; min-width:var(--chart-min-width, 0); height:auto; display:block; } .chart .grid, .chart .vgrid { stroke:var(--line); stroke-width:1; }
 .chart .key { fill:var(--muted); font:10px system-ui, sans-serif; } .chart .dot { fill:var(--dot); } .chart .tick { fill:var(--line); } .chart .gap { fill:var(--card); } .chart .break { stroke:var(--muted); fill:none; stroke-width:1; }
 .chart .bar { stroke:var(--bar); fill:none; } .chart .hit { fill:#e8872f; stroke:var(--bg); stroke-width:1; } .chart .reach { fill:none; pointer-events:all; }
 .small { font-size:.8rem; }
@@ -183,6 +183,8 @@ _THEME_BUTTON = """<button type="button" id="theme" class="theme" aria-label="Sw
 _SCRIPT = """
 (function () {
   var newest = %(newest)s;
+  var chartBox = document.getElementById('chart');
+  if (chartBox) { chartBox.scrollLeft = chartBox.scrollWidth; }     // a chart wider than the screen opens on "now", at its right end
   function set(name, value) { var el = document.querySelector('[data-stat="' + name + '"]'); if (el) el.textContent = value; }
   function drawChart() {
     var box = document.getElementById('chart');
@@ -222,7 +224,7 @@ _INDEX = """<!doctype html>
 </div>
 {% if services %}<p class="services">{% for name, light in services %}<span>{{ name }}: {% if light == 'none' %}<b class="muted">none</b>{% else %}<b class="{{ light }}">{{ 'DOWN' if light == 'down' else light }}</b>{% endif %}</span> {% endfor %}</p>{% endif %}
 {% if s.algorithm or s.bar_description %}<p class="rule"><span class="muted">Bar type:</span> <b>{{ s.algorithm }}</b>{% if s.bar_description %} <span class="muted">&mdash; a score above {{ s.bar_description }}</span>{% endif %}</p>{% endif %}
-{% if chart %}<div id="chart" class="chartbox">{{ chart|safe }}</div>
+{% if chart %}<div id="chart" class="chartbox" style="--chart-min-width: {{ chart_min_width }}px">{{ chart|safe }}</div>
 <p class="muted small">Black dots: attempts. Red line: the bar each one had to beat. Orange: qualifiers (click one). The last {{ chart_minutes }} minutes.</p>{% endif %}
 <h2>Turns, newest first</h2>
 {% if rows %}
@@ -401,6 +403,11 @@ class MonitorSite:
         at = ids.index(record_id)
         return (ids[at - 1] if at > 0 else None), (ids[at + 1] if at + 1 < len(ids) else None)
 
+    def _chart_min_width(self) -> float:
+        """The chart's narrowest width on the screen, in pixels: `screen_height_pixels` at the drawing's own shape. A screen narrower than this
+        scrolls the chart's box sideways instead of shrinking the chart."""
+        return self.chart.screen_height_pixels * self.chart.drawing_width / self.chart.drawing_height
+
     def _chart(self) -> str:
         """The chart as SVG, or "" if there is no notebook. Qualifier dots link to the records still on the page."""
         if self._notebook is None:
@@ -469,6 +476,7 @@ class MonitorSite:
             now = self._clock()
             script = _SCRIPT % {"newest": records[0].id if records else "null", "every": self.monitor.poll_seconds}
             return render_template_string(_INDEX, style=_STYLE, theme_head=_THEME_HEAD, theme_button=_THEME_BUTTON, script=script, s=stats, chart=self._chart(), chart_minutes=f"{self.chart.window_minutes:g}",
+                                          chart_min_width=f"{self._chart_min_width():.0f}",
                                           services=list(stats["services"].items()),
                                           rows=[self._row(record, now) for record in records])
 

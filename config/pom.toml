@@ -291,8 +291,11 @@ device = "auto"
 # How many seconds to wait for `arecord -l` when device is "auto" (above 0). Up: a slow sound system is waited for. Down: a stuck listing is
 # given up on sooner; the Printer then cannot hear until the next start-of-listening try, a few seconds later.
 device_lookup_seconds = 5
-# How many seconds of sound are held for the microphone. If the Printer falls that far behind, the oldest sound is dropped.
-buffer_seconds = 10
+# How many seconds of sound are held for the microphone while whisper and the scorer work (above 0). If the Printer falls that far
+# behind, the oldest sound is dropped. Up: a busy stretch is heard late instead of lost, and caught up afterwards (about 32 kB a second).
+# Down: less sound held; a round whose whisper request and scoring together outlast it loses the overrun (seen twice in 18 minutes at
+# 10 s, on 2026-12-02).
+buffer_seconds = 60
 
 # Whisper is asked about the audio every `cut_every_seconds`. A finished segment is kept once it ends `hold_back_seconds` before
 # the end of what whisper was given, so a thought still going is not cut in two. `rewind_seconds` starts each run that many

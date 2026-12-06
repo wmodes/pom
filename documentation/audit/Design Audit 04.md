@@ -296,7 +296,8 @@ item 15, and 01 to 03 are records now.
     3. The TranscriptionPipeline reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due
        (`transcription_pipeline.py:170-205`).
   - **Consequence:** while a whisper round runs, and while every sentence it produced is scored, no sound is read. The microphone's own
-    reader thread keeps recording into a buffer of `[listening] buffer_seconds` (10 s); once that is full the oldest sound is thrown
+    reader thread keeps recording into a buffer of `[listening] buffer_seconds` (10 s until 2026-12-05, then 60 s: step 1 below); once
+    that is full the oldest sound is thrown
     away (`mic_deck.py:103-144`, the warning "sound is arriving faster than it is used"). Sound is heard late while the buffer fills,
     and lost once it is full. The stream clock counts only the sound read, so lost sound also puts the Printer's clock behind the room.
   - **Seen:** 8 stretches of lost sound on pom1 between 2026-11-19 and 2026-11-29 (6 on 11-19, 2 on 11-25), against 72 turns. The buffer
@@ -333,6 +334,9 @@ item 15, and 01 to 03 are records now.
       last 2 s (`hold_back_seconds`) waits for the next round, and then comes whisper's time.
     - **Said to printed:** 63 to 96 s, of which writing is 47 to 72 s, still the largest share.
     - **Not yet measured:** a long, busy session (hours, a full room), with more sentences in each round.
+  - **Step 1, 2026-12-05 (Wes's go):** `buffer_seconds` from 10 to 60, so a round that overruns is heard late instead of lost. To
+    check on the next session of talk: no "sound is arriving faster than it is used" warning, and `report_delays.py`'s "behind" (true
+    again while no sound is lost) back to whisper's own time a round or two after a heavy one.
   - The Whisper Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
   - **Gained from Audit 02** (H4, 2026-12-05): the stream clock counts only the sound read, so lost sound puts it behind the room;
     the consequence above already says so.

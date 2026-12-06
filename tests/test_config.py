@@ -828,7 +828,8 @@ def test_the_shipped_algorithm_is_one_the_factory_knows():
 
 # --- The [listening] section ---------------------------------------------------------------
 
-KNOWN_GOOD = ListeningSettings("http://127.0.0.1:8110", 180.0, "auto", 10.0, 5.0, 2.0, 0.0, 30.0, 3, 10.0, 6, False)
+# buffer_seconds went from 10 to 60 on 2026-12-05 (Design Audit 04 item 13, step 1, Wes's go): an overrun is heard late, not lost.
+KNOWN_GOOD = ListeningSettings("http://127.0.0.1:8110", 180.0, "auto", 60.0, 5.0, 2.0, 0.0, 30.0, 3, 10.0, 6, False)
 
 
 def test_the_listening_defaults_when_nothing_is_set():

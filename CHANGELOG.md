@@ -9,6 +9,14 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **The microphone holds 60 s of sound, not 10** (2026-12-05, Wes; Design Audit 04 item 13, step 1). `[listening] buffer_seconds` went
+  from 10 to 60 in `config/pom.toml` and as the code's fallback. While whisper and the scorer work, the microphone keeps recording into
+  this buffer. At 10 s, a round whose whisper request and scoring together took longer lost the overrun (twice in 18 minutes on
+  2026-12-02). Now it is heard a few seconds late and caught up instead. Lost sound also set the stream clock slow for the rest of the
+  session, which moved later dots on the chart and threw off `report_delays.py`'s "behind", so keeping it fixes both. It costs about
+  2 MB of memory. The setting's comment now says what up and down do. `tests/test_config.py`'s known-good listening values pin the
+  new 60.
+
 - **Design Audit 04 item 13's measurements are corrected** (2026-12-05, Wes: "accuracy is important"). Read round by round, the
   2026-12-02 session shows no backlog building up. Each round started on time, and "behind" was whisper's own request time. Sound was
   lost twice, each time when one round's whisper request and scoring together took longer than the 10 s buffer (about 2.9 and 1.8 s).

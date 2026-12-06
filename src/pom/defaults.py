@@ -242,7 +242,7 @@ class ListeningSettings:
     whisper_url: str = setting("http://127.0.0.1:8110", web_address())
     whisper_timeout: float = setting(180.0, above_zero())
     device: str = setting("auto", text())
-    buffer_seconds: float = setting(10.0, above_zero())
+    buffer_seconds: float = setting(60.0, above_zero())
     cut_every_seconds: float = setting(5.0, above_zero())
     hold_back_seconds: float = setting(2.0, at_least(0.0))
     rewind_seconds: float = setting(0.0, at_least(0.0))

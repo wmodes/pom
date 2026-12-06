@@ -12,6 +12,11 @@ released yet, so everything is under Unreleased. Update this file in the same co
 - **The oracle prompt asks it to match the rhythm of end rhymes** (2026-12-06, Wes). In `[oracle] prompt`, Step 2's "Pay special
   attention to end rhymes" is now "Match the rhythm of end rhymes".
 
+- **Design Audit 04 item 14.1: the microphone and the printer unplugged on pom1** (2026-12-06, Wes). Steps 2 and 3 are done: the
+  microphone and the serial adapter, pulled and plugged back in alone and together, between portents. Each came back on its own
+  within about 5 s; `arecord` exited every time rather than hanging. Pulling the adapter mid-portent was not tried, and Wes is fine
+  with that. Steps 1 (the printer off-line) and 4 (killing a model server) are still open.
+
 ### Added
 
 - **Interactive mode: a switch on the monitoring page** (2026-12-05, Wes). A way to talk to the Printer when there is no keyboard. A new

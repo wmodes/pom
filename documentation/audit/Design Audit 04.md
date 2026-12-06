@@ -368,8 +368,14 @@ item 15, and 01 to 03 are records now.
        `stall_patience_seconds`. This is the gallery's likeliest fault (the paper runs out), and the fix for H1 has only met a fake
        port. Watch for "stopped taking characters", a heartbeat while waiting, then "the terminal is typing again", or a CRITICAL that
        gives the text up.
-    2. Pull the serial adapter mid-portent and plug it back in. It has passed only on a pseudo-terminal.
+    2. Pull the serial adapter mid-portent and plug it back in. It has passed only on a pseudo-terminal. **Done 2026-12-06, between
+       portents (Wes: not mid-portent, and that is fine).** Each time: a warning, a look for the port once a second, and "the terminal
+       port … is open again" 4 to 6 s after it was plugged in. The next portent printed.
     3. Pull the microphone while the Printer runs and plug it back in. The risk is an `arecord` that hangs instead of exiting (item 6).
+       **Done 2026-12-06.** `arecord` exited each time, never hung: a CRITICAL "the microphone stopped sending sound", the Conductor
+       started the room again, the deck looked for the sound card every 5 s, and listening began again within 5 s of the microphone
+       being plugged in. Both out at once, in either order, recovered the same way. No restart, no traceback, and the Printer heard
+       and printed afterwards.
     4. `kill -9` whisper-server while the room talks, then the scorer's server. This shows whether hearing recovers (14.2).
 
     Some reactions Audit 01 recorded quote log lines that no longer exist (the finders' "found after N tries", "NOT answering"). The

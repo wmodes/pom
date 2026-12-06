@@ -22,16 +22,16 @@ WHERE_DEFAULTS_MAY_LIVE = {"defaults.py", "config.py"}
 NOT_SETTINGS = {
     "printer_builder.py": {"DEFAULT_CONFIG": "the path of pom.toml itself"},
     "qualifying/decaying_quantile_bar.py": {"DEFAULT_STARTED_AT": "a stream time, not a setting"},
-    "qualifying/moving_average_bar.py": {"DEFAULT_SCORE_RANGE": "the scorer's digits 0 to 9, an argument; Design Audit 03 D6.4"},
+    "qualifying/moving_average_bar.py": {"DEFAULT_SCORE_RANGE": "the scorer's digits 0 to 9, an argument; Design Audit 04 item 9"},
     "monitor/chart_notebook.py": {"DEFAULT_SILENCE_SHAPE": "for a notebook built without one; the Printer hands it silence_shape(config.chart)"},
     "listening/mic_deck.py": {"DEFAULT_DEVICE": "the deck's own device when none is given; [listening] device is looked up before it"},
     "listening/mac_mic_deck.py": {"DEFAULT_MAC_DEVICE": "the same, on the Mac"},
-    "listening/wav_deck.py": {"DEFAULT_SPEED": "a testbench flag, not a setting", "DEFAULT_END_PAUSE_SECONDS": "Design Audit 03 D6.1"},
-    "library/circulation.py": {"DEFAULT_WEIGHT": "a shelf's share in the circulation file, not pom.toml (hidden value, to decide)"},
-    "scoring/fallback_scorer.py": {"DEFAULT_BASE": "the fallback scorer's base (hidden value, to decide)"},
-    "scoring/word_tagger.py": {"DEFAULT_FILLERS": "the filler words; Design Audit 03 D6.3"},
-    "scoring/scorer_model_client.py": {"DEFAULT_EXPLAIN_TIMEOUT": "the explain request, Design Audit 03 D2.3"},
-    "conductor/keyboard_watcher.py": {"DEFAULT_POLL_SECONDS": "Design Audit 03 D6.1", "DEFAULT_ERROR_PAUSE_SECONDS": "Design Audit 03 D6.1"},
+    "listening/wav_deck.py": {"DEFAULT_SPEED": "a testbench flag, not a setting", "DEFAULT_END_PAUSE_SECONDS": "Design Audit 04 item 14.14"},
+    "library/circulation.py": {"DEFAULT_WEIGHT": "a shelf's share in the circulation file, not pom.toml (hidden value: Design Audit 04 item 14.14)"},
+    "scoring/fallback_scorer.py": {"DEFAULT_BASE": "the shelved fallback scorer's base (hidden value, to decide)"},
+    "scoring/word_tagger.py": {"DEFAULT_FILLERS": "the filler words; Design Audit 04 item 14.14"},
+    "scoring/scorer_model_client.py": {"DEFAULT_EXPLAIN_TIMEOUT": "the explain request, dead code; Design Audit 04 item 15"},
+    "conductor/keyboard_watcher.py": {"DEFAULT_POLL_SECONDS": "Design Audit 04 item 14.14", "DEFAULT_ERROR_PAUSE_SECONDS": "Design Audit 04 item 14.14"},
 }
 
 # The attribute a class keeps a section's settings under, where it is not the section's own name (so it does not read `conductor.conductor`).

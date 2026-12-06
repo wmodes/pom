@@ -9,6 +9,18 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **Design Audit 04 is the one list of what is left; Audits 01 to 03 are records** (2026-12-05, Wes; Audit 04 item 12, done). Every
+  box or row still open in 01 to 03 was checked against the code and marked: done, part of an Audit 04 item, still open, or a
+  suggested drop. Wes's aim was to kill as many as possible. The 94 open ones came out as:
+  - **done:** 13;
+  - **part of an Audit 04 item:** 8 (items 6, 7, 8, 10, 11 and 13). Item 6 gains a remedy for a microphone that stops sending
+    without exiting, and the lack of an overall deadline on a model request;
+  - **still open:** 23, gathered as the 14 sub-items of the new item 14 (the four live tests on pom1 as one, the hidden values as
+    another);
+  - **suggested drops:** 50, listed with a reason each in the new item 15, for Wes's call.
+
+  Each of 01, 02 and 03 opens with a note that Audit 04 supersedes it. `tests/test_setting_guards.py`'s reasons now point to Audit 04.
+
 - **The Eavesdropper is now the TranscriptionPipeline** (2026-12-05, Wes; Design Audit 04 item 12). The name says what it does: the loop
   that turns the room's sound into transcribed takes (deck, rolling cutter, whisper, track splitter). The module is
   `src/pom/listening/transcription_pipeline.py`, with `TranscriptionPipeline` and `TranscriptionPipelineError`; its tests are

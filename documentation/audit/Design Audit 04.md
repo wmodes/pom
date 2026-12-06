@@ -21,6 +21,9 @@ the bottom with the next number; nothing is renumbered.
 *Re-checked 2026-12-01 against the code at a45ac63:* every open item still stands. Line numbers and counts are brought up to date,
 item 6 is corrected (printing after a lost floor is by design; the staleness is the bug), and item 13 gains what has been measured since.
 
+*2026-12-05, item 12:* Audits 01 to 03 are reconciled with this one. What was still open there is item 14, the suggested drops are
+item 15, and 01 to 03 are records now.
+
 ## The checklist
 
 - [x] **1. The Printer has two clocks** — **done 2026-11-26**: one `Timekeeper` (`src/pom/timekeeper/`) keeps stream time and every part is handed its `now`; before the first room it runs on real seconds from the Printer's start (see CHANGELOG). Original finding (checked). *Principle:* "When several parts must agree on a derived fact … build it once …
@@ -161,6 +164,13 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
   - **Lifecycles:** thread start and stop are hand-written six times, each with its own join wait (5, 5, 5, 2, 1 and 1 s), none in
     config: module constants (`JOIN_SECONDS` in `conductor.py` and `service_poller.py`, `_STOP_WAIT` in `mic_deck.py`) and literals
     (`monitor_site.py`, `scorer_warmer.py`, `boot_slipper.py`), against the config hard rule.
+  - **Gained from Audit 02** (2026-12-05, item 12):
+    - H3: nothing notices that sound has stopped arriving. The MicDeck's read of `arecord` and the deck's wait for frames have no
+      timeout, so an `arecord` that hangs without exiting leaves the Printer deaf. The remedy to plan: after a stretch with no
+      frames, restart the microphone and the room.
+    - H9: the stuck turn and the late freshness are the traced path above.
+    - H4's leftover: a model request has no overall deadline. `requests`' timeout applies to each read, so a server that answers a
+      trickle at a time can hold a thread far past it.
 
 - [ ] **7. The monitor is fed five ways and knows how the bar works inside** (reported; medium-high confidence). *Principles:* "a
   display reads only its own data store, never the source behind it"; "a class that must know how another class draws, stores or
@@ -248,8 +258,9 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
     tests/scoring/test_word_tagger.py`: 3 failed). Fix the leak; then run the suite in a
     shuffled order (for example `pytest -p random_order`, if added) to find any others.
 
-- [ ] **12. The earlier audits' corrections were never all finished, and their boxes no longer say what is done** (raised by Wes,
-  2026-11-27). *Principle:* "One source of truth": an audit is the list of what is left, and a list that is out of date misleads.
+- [x] **12. The earlier audits' corrections were never all finished, and their boxes no longer say what is done** (raised by Wes,
+  2026-11-27). **Done 2026-12-05:** every open box in 01 to 03 is marked there; the open ones are item 14, the suggested drops item
+  15, and the rename is done. *Principle:* "One source of truth": an audit is the list of what is left, and a list that is out of date misleads.
   - **What is open** (counted 2026-11-27):
     - `Design Audit 01.md` (Robust Testing) has no boxes; its table marks 10 rows "not tried".
     - `Design Audit 02.md` (Hardening TODO): 31 open boxes, 6 ticked (H2 to H29, and the smaller items at the end).
@@ -313,7 +324,118 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
       The median and the trend stand.
     - **Not yet measured:** a long, busy session (hours, a full room), where the backlog would have longer to build.
   - The Whisper Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
-  - **When:** with item 12's rebuild of the listening side (the `TranscriptionPipeline` rename), not before.
+  - **Gained from Audit 02** (H4, 2026-12-05): the stream clock counts only the sound read, so lost sound puts it behind the room;
+    the consequence above already says so.
+  - **When:** after item 12's rename of the listening side to the `TranscriptionPipeline`, done 2026-12-05.
+
+- [ ] **14. What was still open in Audits 01 to 03** (gathered 2026-12-05 for item 12, each checked against the code at ffa2d3d). Each
+  was a box or a row there and is marked "→ 04.14.n" there. They are smaller than items 1 to 13, but each can leave the Printer deaf,
+  silent, stuck or wrong. One at a time, with Wes's go on each.
+  - [ ] **14.1 The live tests not yet done on pom1** (Audit 01, and Audit 02's last box). In this order:
+    1. Take the printer off-line (SEL) a moment into a portent, wait, and put it back; then hold it off-line past
+       `stall_patience_seconds`. This is the gallery's likeliest fault (the paper runs out), and the fix for H1 has only met a fake
+       port. Watch for "stopped taking characters", a heartbeat while waiting, then "the terminal is typing again", or a CRITICAL that
+       gives the text up.
+    2. Pull the serial adapter mid-portent and plug it back in. It has passed only on a pseudo-terminal.
+    3. Pull the microphone while the Printer runs and plug it back in. The risk is an `arecord` that hangs instead of exiting (item 6).
+    4. `kill -9` whisper-server while the room talks, then the scorer's server. This shows whether hearing recovers (14.2).
+
+    Some reactions Audit 01 recorded quote log lines that no longer exist (the finders' "found after N tries", "NOT answering"). The
+    reactions are the same; the wording has changed.
+  - [ ] **14.2 A long whisper outage can leave the Printer deaf** (H2). When whisper does not answer, `RollingCutter.cut()` keeps all the
+    audio and returns before trimming (`rolling_cutter.py:186-188`); `max_cut_seconds` applies only once segments are found. When whisper
+    comes back, the whole backlog goes in one request, and if whisper needs longer than `whisper_timeout` for it, every retry times out.
+  - [ ] **14.3 Nothing restarts a model server that hangs without crashing** (H5). The services have `Restart=` only, no `WatchdogSec`, so
+    a server that is up but not answering stays that way, and the Printer only shows its light down. The Printer's own threads are item 6.
+  - [ ] **14.4 A broken `config/pom.toml` gives a silent Printer that looks healthy** (H6). A cut-off save or a merge-conflict marker
+    makes every setting fall back to its default. The scorer prompt's default is empty, so nothing is scored and nothing prints, while
+    the service stays up. A file that is not UTF-8 raises `UnicodeDecodeError`, which `config.py:292` does not catch, so the service
+    crash-loops.
+  - [ ] **14.5 The oracle retries give up before a restarted oracle has loaded** (H8). Three tries (`write_attempts`) ten seconds apart
+    (`write_pause_seconds`) are used up in about 20 s, and the oracle takes about 60 s to load, so the hinge is lost. It may need only a
+    change in config.
+  - [ ] **14.6 A power cut can corrupt the SD card** (H13). The root filesystem is writable, with no overlay and no repair policy. One
+    power cut has passed (2026-11-25). Wes's call: a read-only root, or a spare card ready to swap.
+  - [ ] **14.7 The microphone gain is never set at start-up** (H17). After a swapped microphone or a reset, the gain is whatever ALSA
+    chose, and the Printer hears badly with no fault shown. It fits item 10's start-up work.
+  - [ ] **14.8 A portent starts wherever the carriage happens to be** (H18). Nothing sends a carriage return before a portent, so after a
+    visitor's half-typed line, or a typewriter that was switched off and on, the portent starts mid-line.
+  - [ ] **14.9 A portent cut off at `max_tokens` is typed mid-sentence** (H20). The OracleModelClient notes `last_cut_off` and nothing
+    reads it. It needs Wes's policy: trim to the last whole sentence, or ask once more.
+  - [ ] **14.10 The monitor's service lights don't refresh while the page is open** (Audit 02). The page's `poll()` updates the numbers
+    and the chart only; the lights are drawn with the page. So the kiosk can show a service DOWN after it has recovered, until the next
+    turn reloads the page.
+  - [ ] **14.11 Only sentences can become hinges, and the docs promise a setting that doesn't exist** (D4.1). `hinge_finder.py:90`
+    keeps sentences only, while the TakeCutter still cuts clauses and phrases, and the Design Document says those "remain available
+    behind a setting". Wes's call: make it a setting, or say "sentences only" and stop cutting the rest.
+  - [ ] **14.12 `[listening] room_tone_memory` does nothing** (D4.2, D2.1). It sizes `TranscriptionPipeline.recent_room_tone`, which
+    nothing reads, while its comment says it tells the oracle what the room sounds like. Wes's call: wire it to the oracle ("ambient is
+    context for the voice"), or remove it.
+  - [ ] **14.13 The boot slip guesses when the hearing stops** (D4.4). The slip takes the floor straight from the FloorKeeper and waits
+    `check_seconds + 1.0` (`printer_builder.py:343`), a hidden guess at when the Conductor will pause the hearing. If the guess is
+    short, the Printer hears its own typing. A hinge's turn pauses the hearing at once.
+  - [ ] **14.14 Hidden values that change behaviour, against the config rule** (H27, D6.1 to D6.4). Still in the code:
+    - timings: the KeyboardWatcher's poll and error pause; the TurnTaker's `BEAT_SECONDS` and `WRITE_FAILURES_THAT_ALARM`; the
+      FloorKeeper's and the BarKeeper's `LOCK_TIMEOUT_SECONDS`; the WavDeck's end pause; the TerminalPort's `write_timeout=10` and
+      `_READ_SLICE_SECONDS`;
+    - the RollingCutter's `_LONGEST_JOIN`, `_NOISE_KEPT`, `_SHORTEST_WINDOW` and `_REHEARD_SLACK`;
+    - what the models are sent: the scorer's `USER_TEMPLATE` ("Rate this line: …") and `top_logprobs`, `enable_thinking` for both
+      models, and the PromptBuilder's labels ("Style Example", "Theme", its separator and fence), which Wes's oracle prompt refers to;
+    - the filler list (`word_tagger.py` `DEFAULT_FILLERS`; the builder never passes one);
+    - the Bibliomancer's draw cap `max(50, 20 × wanted)`, the circulation's `DEFAULT_WEIGHT`, and the Mac log's size and backups
+      (`log_setup.py`).
+
+    The join waits are item 6's and the score range is item 9's. `tests/test_setting_guards.py` points here for the `DEFAULT_` names
+    among these.
+
+- [ ] **15. Suggested drops from Audits 01 to 03 (Wes's call)** (gathered 2026-12-05 for item 12). Each was open there and is marked
+  "→ 04.15" there. Claude's reading of each: it cannot leave the Printer deaf, silent, stuck or wrong, so it can be dropped. Wes ticks
+  this item once read; anything Wes wants kept moves to item 14 with the next number.
+  - **Live tests (Audit 01)**, each covered by the code and its tests, by another test, or by everyday use:
+    - Two microphones or two serial adapters plugged in at once: handled (the first one, with a warning) and tested; nobody plugs a
+      second one in at the gallery.
+    - A different model of microphone: with `device = "auto"`, the same test as unplugging and replugging (14.1).
+    - The pace too fast for the printer's buffer: the same flow control as the SEL test (14.1).
+    - Wi-Fi or the router down: everything the Printer uses is on the Pi itself (127.0.0.1); only the boot slip's address is affected
+      (H16 below).
+    - The screen unplugged and plugged back in: only the display service. Keep it if the screen is part of the show.
+    - `pom` killed with SIGKILL, and SIGTERM mid-turn on the Pi: every restart after a push does this, `pom` keeps no state, and
+      `TimeoutStopSec=30` bounds a slow stop.
+    - Whisper down at the start: it is down at every boot.
+    - The disk full: the journal is capped, and the Printer writes nothing else.
+  - **Hardening (Audit 02):**
+    - H12, `update-pi.sh` is not transactional: updates are run by hand, with the journal watched afterwards.
+    - H14, a replaced SD card can't be rebuilt from the repo: most of the setup is scripted now, and the rest is a recovery chore (14.6
+      covers the card itself).
+    - H15, `pom.local.toml` is not in git: a bad file is warned about, a missing password is CRITICAL, and the Printer still prints.
+    - H16, the boot slip may type 127.0.0.1: the wait for an address is a setting (`address_grace_seconds`), to be raised if it is
+      ever seen.
+    - H19, the library's loaders can crash: only on a `circulation.json` that is not UTF-8, a file kept in git.
+    - H21, the scorer accepts any digit probability: it only matters after a prompt change that stops the model answering with a digit.
+    - H22 and H23, the monitor's start is not retried and the kiosk can stay black or blank: display only, and unproven.
+    - H24, the monitor uses the wall clock: display only; the Printer runs on the Timekeeper.
+    - H25, no guard against a second Printer: someone would have to start one by hand.
+    - H26, HTTP honours proxy settings: in one place now (ModelComms), and nothing on the Pi sets a proxy.
+    - H28, no OOMScoreAdjust or start limits: about 7 GB is free with all three models loaded.
+    - H29, no outward health signal: a feature, not a defect.
+    - Why `config.py` is not in `config/`: `config/` holds data, and `config.py` is a module of the `pom` package, Python's usual
+      layout.
+    - The one log line that bypasses its class's logger (`log_request`): DEBUG only, documented, and pinned by a test.
+    - A boot "starting…" page: a display feature.
+  - **Design (Audit 03):**
+    - Dead code: the scorer's `explain` machinery, never called (D2.3); counters and helpers read only by tests (D2.4); the unused
+      `LOOPBACK_ADDRESS` (D2.5); `Config.exemplar_range`, left with no reader by D5.6. They change nothing and can be deleted any time.
+    - The monitor: a turn's outcome is kept and never shown (D2.6, D4.3), so if this is dropped the Lexicon's "turn outcome" should
+      stop promising it; the JSON feed sends more than the page reads (D2.7); the page is written inline in the MonitorSite (D10.2);
+      the legend says "Black dots" in dark mode (D12.7).
+    - Threads: values read just after a call on the same thread (D7.1, D7.2, D7.3); the bar read before `rule()` (D7.4: only the
+      bar shown for a typed line ruled during a room scoring can differ); counters with no lock, and log calls under a lock (D8.1,
+      D8.2): at worst a count off by one, and the locks are always taken in the same order.
+    - Structure and names: the TranscriptionPipeline builds its own cutter and splitter (D10.3); the TurnTaker's unpacking and the
+      bar's pruning (D10.6); test stand-ins written several times (D9.5); no test file of its own for the SilenceCompressor, which
+      three others test (D11.2); "report" in test names, which is plain English (D11.3); free strings where an Enum would do (D12.1); a
+      pyserial error matched by its name (D12.3); "selector" and other old words (D12.4); machine names in comments (D12.5); setting
+      names without their unit (D6.5); comments that state a value (D6.6).
 
 ## Small, real bugs (not design problems)
 

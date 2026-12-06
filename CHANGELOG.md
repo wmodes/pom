@@ -7,6 +7,11 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **The oracle prompt asks it to match the rhythm of end rhymes** (2026-12-06, Wes). In `[oracle] prompt`, Step 2's "Pay special
+  attention to end rhymes" is now "Match the rhythm of end rhymes".
+
 ### Added
 
 - **Interactive mode: a switch on the monitoring page** (2026-12-05, Wes). A way to talk to the Printer when there is no keyboard. A new

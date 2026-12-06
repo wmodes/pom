@@ -9,6 +9,11 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **The 60 s buffer checked live** (2026-12-05, Wes; Design Audit 04 item 13). In 20 minutes of Wes talking on pom1, no sound was thrown
+  away. Three rounds overran 10 s and would have lost sound at the old size; each ran one to three seconds late and caught up within
+  three rounds. The hearing ran a median 2.7 s behind the room (longest 7.3 s). Still open: continuous talk kept whisper and scoring
+  busy 55 to 76% of each minute, so a room with about a third more sentences would fall behind for good. The audit has the figures.
+
 - **The microphone holds 60 s of sound, not 10** (2026-12-05, Wes; Design Audit 04 item 13, step 1). `[listening] buffer_seconds` went
   from 10 to 60 in `config/pom.toml` and as the code's fallback. While whisper and the scorer work, the microphone keeps recording into
   this buffer. At 10 s, a round whose whisper request and scoring together took longer lost the overrun (twice in 18 minutes on

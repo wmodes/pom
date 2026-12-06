@@ -337,6 +337,22 @@ item 15, and 01 to 03 are records now.
   - **Step 1, 2026-12-05 (Wes's go):** `buffer_seconds` from 10 to 60, so a round that overruns is heard late instead of lost. To
     check on the next session of talk: no "sound is arriving faster than it is used" warning, and `report_delays.py`'s "behind" (true
     again while no sound is lost) back to whisper's own time a round or two after a heavy one.
+    - **Checked live the same evening** (pom1, 21:11 to 21:31, Wes talking without a break; 7 turns, then 7 minutes of talk with no
+      turn). No sound was thrown away and nothing warned. Three rounds overran 10 s and would have lost sound at the old size: at 21:27:44
+      (3.2 s of whisper and 8.7 s scoring 8 sentences), 21:28:16 (5.1 and 7.9 s, 7 sentences) and 21:30:44 (3.3 and 8.2 s, 7 sentences).
+      Each made the next round late by its overrun (1.9, 3.1 and 1.3 s), and the hearing was back on time one to three rounds later.
+      The chart shows the stretch as one unbroken run of dots.
+
+      | Measure | Median | 90th percentile | Longest |
+      |---|---|---|---|
+      | Hearing behind the room (66 rounds; true, as no sound was lost) | 2.7 s | 3.9 s | 7.3 s |
+      | Whisper request (66) | 2.6 s | 3.3 s | 5.3 s |
+      | Scoring (177) | 1.1 s | 1.7 s | 3.2 s |
+
+      Whisper took the same time as on 2026-12-02; the overruns came from rounds with 7 or 8 sentences to score. Said to scoring was 9
+      to 17 s, with no growth over the session. **Still open:** in the 7 minutes of continuous talk, whisper and scoring took 55 to 76%
+      of each minute. A room giving about a third more sentences than one talker would bring that to 100%, and then sound would pile
+      up in the buffer however large it is. A full room has not been measured.
   - The Whisper Bakeoff ran the hearing with no Scorer behind it, so its delays leave this out.
   - **Gained from Audit 02** (H4, 2026-12-05): the stream clock counts only the sound read, so lost sound puts it behind the room;
     the consequence above already says so.

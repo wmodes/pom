@@ -286,8 +286,10 @@ item 15, and 01 to 03 are records now.
     bakeoff contestants had only their import and constructor lines changed, so they still run; their text is the record.
   - **Afterwards** this audit is the one list of what is left, and 01 to 03 are records.
 
-- [ ] **13. Listening waits on scoring: hearing, whisper and the Scorer run one after another on one thread** (raised by Wes,
-  2026-11-29, while looking for the said-to-printed delays; checked in the code). *Principles:* the Design Document's "The Printer fails
+- [x] **13. Listening waits on scoring: hearing, whisper and the Scorer run one after another on one thread** (raised by Wes,
+  2026-11-29, while looking for the said-to-printed delays; checked in the code). **Done for now, 2026-12-05** (Wes): with
+  `buffer_seconds` at 60, nothing was lost in 20 minutes of live talk (step 1 below). The chain still runs on one thread; reopen it if
+  a full room keeps the hearing busy for good (see "Still open" under step 1). *Principles:* the Design Document's "The Printer fails
   toward speaking" (a fault "must never … leave the Printer deaf"); "one class, one job".
   - **The chain**, all on the Conductor's room thread, each a plain generator pulled by the next:
     1. The Conductor takes attempts from `HingeFinder.find()` (`conductor.py:220-221`).

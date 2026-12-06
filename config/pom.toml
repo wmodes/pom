@@ -203,6 +203,12 @@ typed_lines_score_multiplier = 1.5
 # or below it, goes in as the bar plus this much of the way up to its (multiplied) score. A plain number, not limited to 0 to 1.
 typed_lines_bar_influence = 0.1
 
+# Interactive mode: while it is on, everything the room says is treated as if it were typed to the Printer. Each sentence (speech and
+# lyrics) has its score multiplied by typed_lines_score_multiplier, goes to the bar by typed_lines_bar_influence, and has no cooldown (and
+# starts none), so a room talking to the Printer gets answers one after another. The monitoring site has a tile that turns it on and off;
+# this says only where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
+interactive_mode_at_start = false
+
 # --- percentile and decaying_quantile ---
 
 # The percentile the bar sits at: how much of the room's recent scores a score must beat. 100 means beating the best score; 99.5 lets about one score in 200

@@ -13,6 +13,7 @@ import pytest
 from pom.defaults import ChartSettings, MonitorSettings
 from pom.library import Passage
 from pom.monitor import MonitorSite, MonitorSiteError, MonitorStatus, ChartNotebook, SilenceShape, TurnHistory
+from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch
 from pom.vocabulary import MonitorLight
 from pom.writing import Portent
 
@@ -1266,6 +1267,99 @@ class TestTheTilesAreReadOnEveryPoll:
     def test_the_page_sets_the_tiles_from_every_poll(self):
         page = get(make()[2], "/").get_data(as_text=True)
         assert "set('bar', s.bar_text)" in page and "set('window', s.window_size)" in page
+
+
+class SwitchThatFails:
+    """A switch that can be neither asked nor flipped."""
+
+    @property
+    def on(self):
+        raise RuntimeError("no switch here")
+
+    def turn(self, on, by=""):
+        raise RuntimeError("no switch here")
+
+
+def flip(client, body, headers=None, **kwargs):
+    """POSTs to the switch's address as the page's script does: JSON, with the password."""
+    return client.post("/api/interactive", data=json.dumps(body), headers=headers if headers is not None else basic(),
+                       content_type="application/json", **kwargs)
+
+
+class TestTheInteractiveModeTile:
+    """With an InteractiveModeSwitch the page has a tile after "up" that shows it and flips it, behind the password; without one, nothing."""
+
+    def test_without_a_switch_there_is_no_tile_and_no_address(self):
+        _, _, client, _ = make()
+        assert 'id="interactive"' not in get(client, "/").get_data(as_text=True)
+        assert flip(client, {"on": True}).status_code == 404
+        assert get(client, "/api/turns").get_json()["stats"]["interactive"] is None
+
+    def test_the_tile_shows_off_and_comes_after_up(self):
+        _, _, client, _ = make(interactive=InteractiveModeSwitch())
+        page = get(client, "/").get_data(as_text=True)
+        tile = page[page.index('id="interactive"') - 40:]
+        assert 'aria-pressed="false"' in tile and '<b data-stat="interactive">off</b><span>interactive mode</span>' in tile
+        assert page.index("<span>up</span>") < page.index('id="interactive"') < page.index("</div>", page.index("<span>up</span>") + 20)
+
+    def test_the_tile_shows_on(self):
+        _, _, client, _ = make(interactive=InteractiveModeSwitch(True))
+        page = get(client, "/").get_data(as_text=True)
+        assert 'class="tile toggle on" aria-pressed="true"><b data-stat="interactive">on</b>' in page
+
+    def test_flipping_it_from_the_page_turns_the_switch_and_says_so(self, logged):
+        switch = InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=switch)
+        response = flip(client, {"on": True})
+        assert response.status_code == 200 and response.get_json() == {"on": True} and switch.on is True
+        assert logged.of(switch).infos() == ["interactive mode is on (by the monitor)"]
+        assert flip(client, {"on": False}).get_json() == {"on": False} and switch.on is False
+
+    def test_the_feed_shows_the_switch_on_every_poll(self):
+        switch = InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=switch)
+        first = get(client, "/api/turns").get_json()["stats"]["interactive"]
+        switch.turn(True)
+        assert (first, get(client, "/api/turns").get_json()["stats"]["interactive"]) == (False, True)
+
+    def test_flipping_needs_the_password(self):
+        switch = InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=switch)
+        assert flip(client, {"on": True}, headers={}).status_code == 401 and switch.on is False
+
+    def test_a_form_cannot_flip_it(self):
+        switch = InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=switch)
+        response = client.post("/api/interactive", data={"on": "true"}, headers=basic())
+        assert response.status_code == 415 and switch.on is False
+
+    @pytest.mark.parametrize("body", [{}, ["on"], "on", {"off": True}])
+    def test_a_request_that_does_not_say_on_is_refused(self, body):
+        switch = InteractiveModeSwitch(True)
+        _, _, client, _ = make(interactive=switch)
+        assert flip(client, body).status_code == 400 and switch.on is True
+
+    def test_a_value_that_is_not_true_or_false_turns_it_off(self, logged):
+        switch = InteractiveModeSwitch(True)
+        _, _, client, _ = make(interactive=switch)
+        assert flip(client, {"on": "maybe"}).get_json() == {"on": False} and switch.on is False
+        assert len(logged.of(switch).warnings()) == 1
+
+    def test_a_switch_that_cannot_be_asked_leaves_the_page_up_without_the_tile(self, logged):
+        site, _, client, _ = make(interactive=SwitchThatFails())
+        response = get(client, "/")
+        assert response.status_code == 200 and 'id="interactive"' not in response.get_data(as_text=True)
+        assert "RuntimeError" in logged.of(site).warnings()[0]
+
+    def test_a_switch_that_cannot_be_flipped_answers_with_an_error_and_a_warning(self, logged):
+        site, _, client, _ = make(interactive=SwitchThatFails())
+        assert flip(client, {"on": True}).status_code == 500
+        assert any("could not be flipped" in line for line in logged.of(site).warnings())
+
+    def test_the_page_flips_it_with_json_and_shows_it_on_each_poll(self):
+        page = get(make(interactive=InteractiveModeSwitch())[2], "/").get_data(as_text=True)
+        assert "fetch('/api/interactive', {method: 'POST'" in page and "'Content-Type': 'application/json'" in page
+        assert "showInteractive(s.interactive)" in page
 
 
 class TestThePasswordOnLocalhost:

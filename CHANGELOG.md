@@ -7,6 +7,19 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Added
+
+- **Interactive mode: a switch on the monitoring page** (2026-12-05, Wes). A way to talk to the Printer when there is no keyboard. A new
+  tile after "up", "interactive mode", shows on or off and flips when clicked. While it is on, everything said in the room (speech and
+  lyrics) is judged as a typed line is: the score times `typed_lines_score_multiplier`, ruled with `typed_lines_bar_influence`, no
+  cooldown and none started. The scoring's log line ends "(interactive)". Anyone behind the monitor's password can flip it, the
+  Printer's own screen included. It is off after every restart: the new setting `[qualifying] interactive_mode_at_start` (false). New
+  `InteractiveModeSwitch` (`src/pom/qualifying/interactive_mode_switch.py`), one per Printer, handed by the PrinterBuilder to every
+  room's HingeFinder and to the MonitorSite (new route `POST /api/interactive`). `serve_fake_turns.py` shows the tile, which flips but
+  changes nothing there. Tests: the switch (start, turning, logging, bad values, threads), the HingeFinder's interactive judging, the
+  tile and the route, the PrinterBuilder's wiring, and the setting. Mutation checks: 23 mutants, all killed. One survived at first:
+  logging a "change" that changed nothing; its test checked only warnings and now checks the info lines too.
+
 ### Changed
 
 - **The 60 s buffer checked live** (2026-12-05, Wes; Design Audit 04 item 13). In 20 minutes of Wes talking on pom1, no sound was thrown

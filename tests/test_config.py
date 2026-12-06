@@ -570,6 +570,18 @@ def test_the_typed_line_settings_are_read_from_the_section(tmp_path):
     assert (config.qualifying.typed_lines_score_multiplier, config.qualifying.typed_lines_bar_influence) == (2.0, 0.5) and config.problems.ok
 
 
+def test_interactive_mode_starts_off_unless_the_section_says_otherwise(tmp_path):
+    assert QualifyingSettings().interactive_mode_at_start is False
+    config = Config.load(write(tmp_path, "[qualifying]\ninteractive_mode_at_start = true\n"), environ={})
+    assert config.qualifying.interactive_mode_at_start is True and config.problems.ok
+
+
+def test_the_shipped_config_starts_interactive_mode_off_and_says_so():
+    import tomllib
+    written = tomllib.loads((Path(__file__).parent.parent / "config" / "pom.toml").read_text(encoding="utf-8"))["qualifying"]
+    assert written["interactive_mode_at_start"] is False
+
+
 def test_a_typed_score_multiplier_of_zero_and_one_are_accepted(tmp_path):
     for text, expected in (("0", 0.0), ("1", 1.0)):
         config = Config.load(write(tmp_path, f"[qualifying]\ntyped_lines_score_multiplier = {text}\n"), environ={})
@@ -766,6 +778,7 @@ def test_the_smallest_allowed_qualifying_values_are_accepted(tmp_path):
     ("typed_lines_score_multiplier", "[1.5]"),
     ("typed_lines_bar_influence", '"maybe"'), ("typed_lines_bar_influence", "true"), ("typed_lines_bar_influence", "[1]"),
     ("typed_lines_bar_influence", "inf"), ("typed_lines_bar_influence", "nan"),
+    ("interactive_mode_at_start", '"maybe"'), ("interactive_mode_at_start", "1.5"), ("interactive_mode_at_start", "[true]"),
     ("anchor_score", '"5.85"'), ("anchor_score", "true"), ("anchor_score", "[5.85]"), ("anchor_score", "inf"), ("anchor_score", "nan"),
     ("anchor_interval_minutes", "0"), ("anchor_interval_minutes", "-1"), ("anchor_interval_minutes", '"1"'), ("anchor_interval_minutes", "true"),
     ("anchor_interval_minutes", "inf"), ("anchor_interval_minutes", "nan"),

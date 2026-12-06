@@ -181,6 +181,8 @@ class QualifyingSettings:
             line is someone speaking to the Printer directly, so its score is multiplied; the product is not capped at 9. (all)
         typed_lines_bar_influence: The same dial for a typed line, above the bar or below it: it goes in as the bar plus this much of the way up
             to its (multiplied) score. Any number, not limited to 0 to 1. A typed line never has a cooldown. (all)
+        interactive_mode_at_start: Whether interactive mode is on when the Printer starts. While it is on, every sentence the room says is
+            judged like a typed line (the two settings above, no cooldown); the monitoring site flips it. (all)
         anchor_score: The value of each tick, the steady stand-in score that runs under the room so that silence lowers the bar: when the room goes quiet,
             the bar settles toward this level. Any number. (decaying_quantile)
         anchor_interval_minutes: Minutes between ticks, above 0. Shorter pulls the bar down faster in silence, and a little lower during talk.
@@ -203,6 +205,7 @@ class QualifyingSettings:
     algorithm: str = setting("percentile", one_of(BAR_ALGORITHMS))
     typed_lines_score_multiplier: float = setting(1.5, at_least(0.0))
     typed_lines_bar_influence: float = setting(0.0, any_number())
+    interactive_mode_at_start: bool = setting(False, flag())
     anchor_score: float = setting(5.85, any_number())
     anchor_interval_minutes: float = setting(1.0, above_zero())
     discard_scores_older_than_minutes: float = setting(120.0, above_zero())

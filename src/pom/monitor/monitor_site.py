@@ -27,6 +27,10 @@ Design decisions, and why:
   * What the page says about the Printer's state (the bar now, how many attempts were heard, which servers are up) is not
     known here: the caller passes a function that returns a MonitorStatus. Without one the page says only what the history
     knows.
+  * THE ONE CONTROL. With an InteractiveModeSwitch the page has a tile, "interactive mode", that turns it on and off: the page's script
+    sends `POST /api/interactive` with `{"on": true}` or false, behind the same password as every page. Only a JSON request is taken, which
+    a form on another site cannot send, so another page in the same browser cannot flip it. Every open page shows the change on its next
+    poll. Without a switch there is no tile and no such address.
   * This module never reads Config; the entry point passes the settings in.
 """
 import hmac
@@ -150,6 +154,8 @@ pre { background:var(--card); border:1px solid var(--line); border-radius:8px; p
 .chart { width:100%; min-width:var(--chart-min-width, 0); height:auto; display:block; } .chart .grid, .chart .vgrid { stroke:var(--line); stroke-width:1; }
 .chart .key { fill:var(--muted); font:10px system-ui, sans-serif; } .chart .dot { fill:var(--dot); } .chart .tick { fill:var(--line); } .chart .gap { fill:var(--card); } .chart .break { stroke:var(--muted); fill:none; stroke-width:1; }
 .chart .bar { stroke:var(--bar); fill:none; } .chart .hit { fill:#e8872f; stroke:var(--bg); stroke-width:1; } .chart .reach { fill:none; pointer-events:all; }
+.toggle { font:inherit; color:inherit; text-align:left; cursor:pointer; } .toggle:hover { border-color:var(--muted); }
+.toggle.on { border-color:var(--accent); } .toggle.on b { color:var(--accent); }
 .small { font-size:.8rem; }
 .muted { color: var(--muted); } .facts td:first-child { color:var(--muted); width:11rem; }
 @media (max-width: 40rem) { .hide-narrow { display:none; } }
@@ -186,6 +192,19 @@ _SCRIPT = """
   var chartBox = document.getElementById('chart');
   if (chartBox) { chartBox.scrollLeft = chartBox.scrollWidth; }     // a chart wider than the screen opens on "now", at its right end
   function set(name, value) { var el = document.querySelector('[data-stat="' + name + '"]'); if (el) el.textContent = value; }
+  var toggle = document.getElementById('interactive');
+  function showInteractive(on) {
+    if (!toggle || typeof on !== 'boolean') { return; }
+    toggle.classList.toggle('on', on); toggle.setAttribute('aria-pressed', on ? 'true' : 'false'); set('interactive', on ? 'on' : 'off');
+  }
+  if (toggle) {
+    toggle.addEventListener('click', function () {
+      var next = toggle.getAttribute('aria-pressed') !== 'true';
+      fetch('/api/interactive', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: next})})
+        .then(function (r) { return r.json(); }).then(function (data) { showInteractive(data.on); })
+        .catch(function () { set('connection', 'connection lost, retrying'); });
+    });
+  }
   function drawChart() {
     var box = document.getElementById('chart');
     if (box) { fetch('/chart.svg', {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (svg) { box.innerHTML = svg; }); }
@@ -196,7 +215,7 @@ _SCRIPT = """
       var s = data.stats;
       set('in_history', s.turns_in_history); set('per_hour', s.turns_per_hour); set('since_start', s.turns_since_start);
       set('last_ago', s.last_turn_ago); set('bar', s.bar_text); set('window', s.window_size); set('heard', s.attempts_heard);
-      set('scored', s.attempts_scored); set('uptime', s.uptime);
+      set('scored', s.attempts_scored); set('uptime', s.uptime); showInteractive(s.interactive);
       var latest = data.turns.length ? data.turns[0].id : null;
       if (latest !== newest) { location.reload(); }
       set('connection', '');
@@ -221,6 +240,7 @@ _INDEX = """<!doctype html>
   <div class="tile"><b><span data-stat="scored" style="font-size:inherit;color:inherit">{{ s.attempts_scored }}</span> / <span data-stat="heard" style="font-size:inherit;color:inherit">{{ s.attempts_heard }}</span></b><span>attempts scored / heard</span></div>
   <div class="tile"><b data-stat="since_start">{{ s.turns_since_start }}</b><span>turns since start</span></div>
   <div class="tile"><b data-stat="uptime">{{ s.uptime }}</b><span>up</span></div>
+  {% if s.interactive is not none %}<button type="button" id="interactive" class="tile toggle{% if s.interactive %} on{% endif %}" aria-pressed="{{ 'true' if s.interactive else 'false' }}"><b data-stat="interactive">{{ 'on' if s.interactive else 'off' }}</b><span>interactive mode</span></button>{% endif %}
 </div>
 {% if services %}<p class="services">{% for name, light in services %}<span>{{ name }}: {% if light == 'none' %}<b class="muted">none</b>{% else %}<b class="{{ light }}">{{ 'DOWN' if light == 'down' else light }}</b>{% endif %}</span> {% endfor %}</p>{% endif %}
 {% if s.algorithm or s.bar_description %}<p class="rule"><span class="muted">Bar type:</span> <b>{{ s.algorithm }}</b>{% if s.bar_description %} <span class="muted">&mdash; a score above {{ s.bar_description }}</span>{% endif %}</p>{% endif %}
@@ -281,7 +301,7 @@ class MonitorSite:
                  status_source: Optional[Callable[[], MonitorStatus]] = None,
                  clock: Callable[[], float] = time.time, strict: Optional[bool] = None, notebook: Optional[ChartNotebook] = None,
                  stream_now: Optional[Callable[[], float]] = None, stream_began_at: Optional[float] = None,
-                 bookkeeper: Optional[Bookkeeper] = None):
+                 interactive=None, bookkeeper: Optional[Bookkeeper] = None):
         """Args:
             history: Where the turns are read from.
             monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one. `show_attempt_text` false hides the
@@ -296,6 +316,7 @@ class MonitorSite:
             stream_now: Returns the stream time now, the chart's right edge, so the chart moves through silence; without it the edge is the newest attempt.
             stream_began_at: The stream time at which listening began; a quiet start (no attempt for longer than the longest silence) is drawn as a
                 silence too, as long as the notebook still holds every attempt since then.
+            interactive: The InteractiveModeSwitch (anything with `on` and `turn(on, by)`) the page's tile shows and flips; None for no tile.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, MonitorSiteError, DEBUG, strict)
         self._history = history
@@ -305,6 +326,7 @@ class MonitorSite:
         self._clock = clock
         self._stream_now = stream_now
         self._stream_began_at = stream_began_at
+        self._interactive = interactive
         self._started_at = clock()
         self._server = None
         self._thread: Optional[threading.Thread] = None
@@ -384,7 +406,18 @@ class MonitorSite:
             "services": {str(name): str(MonitorLight.of(light)) for name, light in dict(status.services).items()},
             "algorithm": str(status.algorithm or ""),
             "bar_description": str(status.bar_description or ""),
+            "interactive": self._interactive_on(),
         }
+
+    def _interactive_on(self) -> Optional[bool]:
+        """Whether interactive mode is on, or None if there is no switch (no tile) or it cannot be asked (a warning; the page goes on)."""
+        if self._interactive is None:
+            return None
+        try:
+            return self._interactive.on is True
+        except Exception as problem:               # a failing switch must never take the page down
+            self.logger.warning("the interactive mode switch could not be asked (%s); the page shows no tile", type(problem).__name__)
+            return None
 
     def _hinge_text(self, record: TurnRecord, short: bool) -> str:
         if not self.monitor.show_attempt_text:
@@ -518,5 +551,21 @@ class MonitorSite:
                                 cut_off=record.portent.cut_off, exemplars=[passage.id for passage in record.portent.exemplars])
                 turns.append(item)
             return jsonify({"stats": stats, "turns": turns})
+
+        @app.post("/api/interactive")
+        def api_interactive():
+            if self._interactive is None:
+                abort(404)
+            if not request.is_json:              # only the page's own script sends JSON; a form on another site cannot
+                abort(415)
+            body = request.get_json(silent=True)
+            if not isinstance(body, dict) or "on" not in body:
+                abort(400)
+            try:
+                on = self._interactive.turn(body["on"], by="the monitor")
+            except Exception as problem:         # a failing switch must never take the page down
+                self.logger.warning("the interactive mode switch could not be flipped (%s)", type(problem).__name__)
+                abort(500)
+            return jsonify({"on": on is True})
 
         return app

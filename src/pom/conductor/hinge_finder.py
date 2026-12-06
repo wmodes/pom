@@ -25,6 +25,10 @@ Design decisions, and why:
     words, the stream time it was heard at, how long the Scorer took (on the Printer's one clock, `stream_now`) and the ruling, for
     `scripts/dev/pipeline/report_delays.py`.
   * Every part is passed in, already built (the entry point takes their settings from Config); this module never reads Config.
+  * INTERACTIVE MODE. While the InteractiveModeSwitch it is handed is on, each sentence is judged the way a typed line is: its score is
+    multiplied by `[qualifying] typed_lines_score_multiplier` and ruled by the BarKeeper's `rule_typed` with `typed_lines_bar_influence`
+    (the same bar, no cooldown, and none started). The Attempt carries the multiplied score, as a typed line's does, and keeps its own
+    kind (speech or lyrics). The log line for the scoring ends "(interactive)". Without a switch, or with it off, nothing changes.
   * Pausing while the oracle writes and the typewriter prints is the Conductor's job: it calls the TranscriptionPipeline's `pause()`
     when a turn begins and `skip_ahead()` when it ends. The consumer keeps taking from `find()` the whole time, and while the
     TranscriptionPipeline is paused the rest of the take being cut is dropped unscored, so nothing is sent to the Scorer during a turn.
@@ -33,7 +37,7 @@ from typing import Callable, Iterator, Optional
 
 from pom.listening.take_cutter import ClipLevel
 from pom.bookkeeper.bookkeeper import Bookkeeper
-from pom.defaults import ListeningSettings
+from pom.defaults import ListeningSettings, QualifyingSettings
 from pom.qualifying.attempt import Attempt
 from pom.scoring.clip_scorer import ScoredBy
 from pom.value_checker import ValueChecker
@@ -48,10 +52,12 @@ class HingeFinder:
 
     Attributes:
         listening: The `[listening]` settings it was handed (it reads `score_room_tone`).
+        qualifying: The `[qualifying]` settings it was handed (it reads the two `typed_lines_` settings, for interactive mode).
+        interactive: The InteractiveModeSwitch it asks about each sentence, or None (interactive mode is never on).
     """
 
     def __init__(self, transcription_pipeline, take_cutter, scorer, bar_keeper, listening: ListeningSettings, bookkeeper: Optional[Bookkeeper] = None,
-                 stream_now: Optional[Callable[[], float]] = None):
+                 stream_now: Optional[Callable[[], float]] = None, qualifying: Optional[QualifyingSettings] = None, interactive=None):
         """Args:
             transcription_pipeline: A TranscriptionPipeline (anything with hear(), paused and close()).
             take cutter: A TakeCutter that cuts words into sentences.
@@ -62,6 +68,9 @@ class HingeFinder:
             stream_now: The stream time now (the Printer's Timekeeper's `now`): the fallback value for a take's time that is not a number,
                 and the clock that times each scoring for the log. None (a test or a tool) gives a Timekeeper of its own, which runs on real
                 seconds from now.
+            qualifying: The `[qualifying]` section: `typed_lines_score_multiplier` and `typed_lines_bar_influence`, used while interactive mode is
+                on. None (a test or a tool) gives the defaults.
+            interactive: The InteractiveModeSwitch (anything with `on`), asked about each sentence. None means interactive mode is never on.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, debug=DEBUG)
         self.check = ValueChecker(self.logger, "HingeFinder", stream_now)
@@ -71,6 +80,8 @@ class HingeFinder:
         self._scorer = scorer
         self._bar_keeper = bar_keeper
         self.listening = listening
+        self.qualifying = qualifying if qualifying is not None else QualifyingSettings()
+        self.interactive = interactive
 
     def find(self) -> Iterator[Attempt]:
         """Yields an Attempt for each thing heard, as it is scored. Blocks while waiting for sound.
@@ -100,10 +111,26 @@ class HingeFinder:
         result = self._scorer.score(clip) if clip is not None else self._scorer.score_text(text, now)
         scoring_seconds = self._stream_now() - started
         score = self.check.score(result.score, method="find")
-        ruling = self._bar_keeper.rule(score, now)
-        self.logger.info("scored a %s of %d words heard at stream %.1f s in %.1f s: %s", kind, len(text.split()), now, scoring_seconds,
-                         ruling.value)
+        interactive = self._interactive_on()
+        if interactive:                    # judged as if typed to the Printer: the typed lines' bump and ruling, no cooldown
+            score = None if score is None else score * self.qualifying.typed_lines_score_multiplier
+            ruling = self._bar_keeper.rule_typed(score, now, bar_influence=self.qualifying.typed_lines_bar_influence)
+        else:
+            ruling = self._bar_keeper.rule(score, now)
+        self.logger.info("scored a %s of %d words heard at stream %.1f s in %.1f s: %s%s", kind, len(text.split()), now, scoring_seconds,
+                         ruling.value, " (interactive)" if interactive else "")
         return Attempt(text, kind, score, result.scored_by, ruling, now, bar, held, self._bar_keeper.counted)
+
+    def _interactive_on(self) -> bool:
+        """True while the switch says interactive mode is on. A switch that cannot be asked counts as off, with a warning: a helper never stops
+        the hearing."""
+        if self.interactive is None:
+            return False
+        try:
+            return self.interactive.on is True
+        except Exception as problem:
+            self.logger.warning("the interactive mode switch could not be asked (%s); judging as usual", type(problem).__name__)
+            return False
 
     def close(self) -> None:
         """Stops listening. Safe to call more than once."""

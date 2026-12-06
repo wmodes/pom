@@ -307,6 +307,10 @@ and the *bar* is Qualifying's.
 - **typed lines bar influence**: The qualifier bar influence for a typed line, above the bar or below it: it goes in as the bar plus this much of the way up
   to its (multiplied) score. A plain number, not limited to 0 to 1. Example:
   `typed_lines_bar_influence` (was: `typed_lines_affect_bar`, on or off)
+- **interactive mode**: A switch on the monitoring page. While it is on, everything said in the room (speech and lyrics) is judged as if it
+  had been typed: its score is multiplied by the score multiplier and it meets the bar with the typed lines bar influence, with no cooldown.
+  It is a way to talk to the Printer when there is no keyboard. It is off whenever the Printer starts, unless `interactive_mode_at_start`
+  says otherwise. Example: `InteractiveModeSwitch`, `interactive_mode_at_start` (was/still)
 - **keyboard watcher**: Defined under *Conductor*, beside the hinge finder.
 
 ## Conductor: running the pipeline

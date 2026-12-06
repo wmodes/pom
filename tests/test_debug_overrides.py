@@ -25,7 +25,7 @@ MODULES = ["pom/library/circulation.py", "pom/library/catalog.py",
            "pom/conductor/hinge_finder.py", "pom/conductor/floor_keeper.py", "pom/conductor/turn_taker.py", "pom/conductor/keyboard_watcher.py", "pom/conductor/conductor.py", "pom/conductor/boot_slipper.py", "pom/conductor/address_finder.py", "pom/printer.py", "pom/keyboard/typed_line_scorer.py",
            "pom/monitor/turn_history.py", "pom/monitor/monitor_site.py",
            "pom/qualifying/decaying_quantile_bar.py", "pom/qualifying/percentile_bar.py",
-           "pom/qualifying/moving_average_bar.py",
+           "pom/qualifying/moving_average_bar.py", "pom/qualifying/interactive_mode_switch.py",
            "pom/monitor/chart_notebook.py", "pom/printing/terminal_port.py"]
 DEBUG_LINE = re.compile(r"^DEBUG\s*=\s*(.*?)\s*(#.*)?$", re.MULTILINE)
 

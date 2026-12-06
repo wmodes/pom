@@ -300,7 +300,7 @@ class TestWhereSoundComesFrom:
         build_printer(config, Options())
         assert handed == [config.oracle, config.oracle]                     # the prompt builder's, then the client's
 
-    def test_each_room_s_eavesdropper_is_handed_the_listening_settings(self, tmp_path):
+    def test_each_room_s_transcription_pipeline_is_handed_the_listening_settings(self, tmp_path):
         config = config_from(tmp_path, '[listening]\nroom_tone_memory = 2\n[terminal]\nmode = "none"\n')
         finder, ears = PrinterBuilder(config, Options()).make_room()
         assert ears.listening is config.listening and finder.listening is config.listening

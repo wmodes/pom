@@ -27,7 +27,8 @@ from datetime import datetime, tzinfo
 from typing import List, Optional
 
 _LINE = re.compile(r"^(\S+)\s.*?\b(?:DEBUG|INFO|WARNING|ERROR|CRITICAL) (pom[\w.]*): (.*)$")
-_BEGINS = re.compile(r"^eavesdropper: listening begins at stream ([\d.]+) s$")
+# The TranscriptionPipeline was named the Eavesdropper until 2026-12-05; journals from before then still say "eavesdropper:".
+_BEGINS = re.compile(r"^(?:transcription pipeline|eavesdropper): listening begins at stream ([\d.]+) s$")
 _ROUND = re.compile(r"^whisper: a round to stream ([\d.]+) s answered in ([\d.]+) s with (\d+) segment")
 _PASS = re.compile(r"^whisper: the room-tone pass at stream ([\d.]+) s answered in ([\d.]+) s$")
 _SCORED = re.compile(r"^scored a (\w+) of (\d+) words heard at stream ([\d.]+) s in ([\d.]+) s: (.+)$")

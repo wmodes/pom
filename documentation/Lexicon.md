@@ -93,8 +93,9 @@ Caul's, this tape is never kept.
   `consider_ambient_sounds`, `ambient_memory`)
 - **lyrics**: The sung words on the music track. They are words, so they are scored. Example: `lyrics` (was/still: lyrics)
 - **blank**: Whisper's own mark for nothing heard (`[BLANK_AUDIO]`). Dropped. Example: `blank` (was: nothing-here mark)
-- **eavesdropper**: Caul's rig: the deck, the rolling cutter, whisper and the track splitter, handing on takes. Example:
-  `Eavesdropper` (was: listener, `Listener`)
+- **transcription**: Writing the room's sound down as text, whisper's work. The listening side's loop is named for it.
+- **transcription pipeline**: Caul's rig: the deck, the rolling cutter, whisper and the track splitter, turning sound into
+  transcribed takes. Example: `TranscriptionPipeline` (was: eavesdropper, `Eavesdropper`; before that listener, `Listener`)
 - **take**: What is new on the tracks, with where in the tape it ended. Example: `Take` (was: heard segment, `HeardSegment`)
 - **take cutter**: Cuts a take into clips. Example: `TakeCutter` (was: segment fragmenter, `SegmentFragmenter`)
 - **clip**: A piece of a take, usually a sentence, with its time; the thing Scoring scores. Example: `Clip`, `ClipLevel` (was:
@@ -105,7 +106,7 @@ Caul's, this tape is never kept.
   (2) before the end of the cut; a cut never runs past `max_cut_seconds` (30). `rewind_seconds` (0, off) would start each cut that far
   before the last kept segment's end; it made whisper repeat the last word. Example: config (was: `step`, `hold`, `max_buffer`,
   `rewind`)
-- **repeat skip**: The Eavesdropper's rule that drops a segment whose words are identical to the previous segment's (and room tone
+- **repeat skip**: The TranscriptionPipeline's rule that drops a segment whose words are identical to the previous segment's (and room tone
   identical to the previous room tone). On by default; `skip_repeats` false turns it off. Example: `skip_repeats`
 - **known-good rig**: The one setup that worked in the room (whisper `base.en`, voice detection 0.5, a cut every 5 seconds); changed
   one thing at a time and pinned by a test. Example: none (was: known-good hearing setup)
@@ -322,7 +323,7 @@ time: that is half-duplex.
 - **hinge finder**: Runs Listening, Scoring and Qualifying for the room, and yields every attempt; the one that qualified carries the
   hinge. Example: `HingeFinder` (was/still)
 - **keyboard watcher**: Does the same for typed lines as the hinge finder does for the room: reads each finished line from the terminal, has it
-  scored and ruled on, and yields the attempt. It has the eavesdropper's `pause()` and `skip_ahead()`: a line finished during a turn is read
+  scored and ruled on, and yields the attempt. It has the transcription pipeline's `pause()` and `skip_ahead()`: a line finished during a turn is read
   and thrown away unscored. Example: `KeyboardWatcher` (was/still)
 - **the floor**: Who may speak: the room, or the Printer during a turn. One holds it at a time, first come, first served.
 - **FloorKeeper**: Keeps the floor: the state (listening, writing, printing, recovering), the one-turn-at-a-time rule (first come, first
@@ -342,12 +343,12 @@ time: that is half-duplex.
 - **turn outcome**: How a turn ended, shown beside it on the monitoring site: *printed*, *not printed (no printer)*, *no portent written*,
   *nothing to print*, *too late to print*, *print failed*, *error*; and *waiting for the printer* while it waits. Example: `TurnOutcome`
   (was: none)
-- **pause**: When the floor is taken, the eavesdropper stops listening: it keeps reading frames from the deck so its buffer never
+- **pause**: When the floor is taken, the transcription pipeline stops listening: it keeps reading frames from the deck so its buffer never
   overflows, but throws them away and asks whisper nothing; what was transcribed and not yet handed on is dropped too. Like pausing a
-  tape. Example: `Eavesdropper.pause()`, `paused` (was: none)
-- **skip ahead**: When the floor is yielded, the eavesdropper ends the pause with a clean slate, so the Printer does not hear its own
+  tape. Example: `TranscriptionPipeline.pause()`, `paused` (was: none)
+- **skip ahead**: When the floor is yielded, the transcription pipeline ends the pause with a clean slate, so the Printer does not hear its own
   printing: the cutter forgets its audio, the repeat memory is cleared, and the cutter's clock moves on by the sound that went by unheard,
-  so the cooldown and the bar count the turn's time. Example: `Eavesdropper.skip_ahead()` (was: `Listener.skip_ahead()`)
+  so the cooldown and the bar count the turn's time. Example: `TranscriptionPipeline.skip_ahead()` (was: `Eavesdropper.skip_ahead()`, `Listener.skip_ahead()`)
 - **entry point**: Builds the one `Config`, builds the parts from it, and starts the Conductor; on the Pi it runs as a service. It takes the
   testbench's choices as options: a microphone or a recording, the real terminal, the console terminal or none, the keyboard on or off. It
   starts whatever state the servers, the microphone and the printer are in, and stops cleanly on SIGTERM or ctrl-C. Example: `python -m pom`,
@@ -417,7 +418,7 @@ The machine, its settings, how it keeps going, and how it is watched.
   as an optional `bookkeeper` argument (a plain one when a test or tool gives none). It holds nothing that changes, so any number of threads can use
   it. Example: `Bookkeeper` (was: none; each class built its own recorder)
 - **stream time**: The Printer's one timeline: seconds of sound heard, going on through silence and through turns. The bar, the cooldown, the chart
-  and the typed lines all stamp their moments on it. Example: `timekeeper.now()`, `heard_at`, `Eavesdropper.stream_time_at()`
+  and the typed lines all stamp their moments on it. Example: `timekeeper.now()`, `heard_at`, `TranscriptionPipeline.stream_time_at()`
 - **timekeeper**: The module (`src/pom/timekeeper/`) that holds the stream's one clock, the `Timekeeper`.
 - **vocabulary**: The module (`src/pom/vocabulary/`) that holds the small shared words the parts use to talk to each other, each in a module of
   its own that imports nothing of the Printer's, so any part can use a word without importing the part that makes it. The Lexicon defines the

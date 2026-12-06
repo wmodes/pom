@@ -54,7 +54,7 @@ logmute_quiet_seconds = 300
 # scripts/dev/pipeline/report_delays.py): each is a measurement, the same sentence with new numbers, so the muter would otherwise drop them.
 # Adding a pattern logs every line it finds, however often; removing one lets the muter treat those lines like any other.
 logmute_regex_whitelist = [
-    '^eavesdropper: listening begins at stream ',
+    '^transcription pipeline: listening begins at stream ',
     '^whisper: a round to stream ',
     '^whisper: the room-tone pass at stream ',
     '^scored a \w+ of \d+ words heard at stream ',

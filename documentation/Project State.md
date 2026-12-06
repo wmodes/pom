@@ -125,7 +125,7 @@ src/pom/
     whisper_model_client built audio to whisper-server from memory; text or timed segments back
     track_splitter     built   whisper's text -> words / room tone / blanks
     rolling_cutter     built   whisper's own voice detection cuts the stream, every 10 s
-    eavesdropper       built   joins them: sound in, takes out (a generator the Conductor runs in a thread)
+    transcription_pipeline built joins them: sound in, takes out (a generator the Conductor runs in a thread)
     audio_format       built   16 kHz mono 16-bit, 30 ms frames: the numbers they share
   scoring/
     word_tagger.py     built   text -> words with lemma, part of speech, name/number/filler flags (NLTK)

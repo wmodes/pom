@@ -14,9 +14,9 @@ Four threads, all plain and all ordinary Python:
 Design decisions, and why:
   * FIRST COME, FIRST SERVED. An attempt that qualified asks the FloorKeeper for the floor. The first to ask gets a Turn; a hinge from
     the other that arrives meanwhile is dropped, with a line in the log. The turn is handed to the TURN thread, never run on the one
-    that found it: the room thread must go on reading sound (which the paused Eavesdropper throws away) or the microphone's buffer would
+    that found it: the room thread must go on reading sound (which the paused TranscriptionPipeline throws away) or the microphone's buffer would
     overflow while the Printer is busy.
-  * THE EARS SHUT THE MOMENT THE FLOOR IS TAKEN: the thread that took it pauses the Eavesdropper and the KeyboardWatcher at once, before
+  * THE EARS SHUT THE MOMENT THE FLOOR IS TAKEN: the thread that took it pauses the TranscriptionPipeline and the KeyboardWatcher at once, before
     handing the turn over, so nothing more is sent to whisper or the scorer model.
   * THE EARS FOLLOW THE FLOOR, LEVEL-TRIGGERED. Opening them again is not an event someone has to remember to send. Every `check_seconds`
     the watching thread looks at the floor: if it is listening and the ears are shut, it calls `skip_ahead()`; if the floor is held and the
@@ -74,7 +74,7 @@ class Conductor:
         """Args:
             floor: The FloorKeeper.
             turn_taker: A TurnTaker (anything with take_turn(turn, attempt) returning a result).
-            room_factory: A function returning (finder, eavesdropper): a HingeFinder and the Eavesdropper under it, freshly built. It is
+            room_factory: A function returning (finder, transcription_pipeline): a HingeFinder and the TranscriptionPipeline under it, freshly built. It is
                 called again each time the room ends, so a microphone that comes back is heard.
             keyboard: A KeyboardWatcher, or None when there is no keyboard to watch.
             on_attempt: Called with every Attempt, from the thread that found it.
@@ -92,7 +92,7 @@ class Conductor:
         self.conductor_settings = conductor_settings
         self._stop = threading.Event()
         self._lock = threading.Lock()              # guards `_ears`, `_shut` and the thread table
-        self._ears = None                          # the Eavesdropper of the room that is running now
+        self._ears = None                          # the TranscriptionPipeline of the room that is running now
         self._shut = False                         # True while the ears are shut (the floor is held, or the Printer is stopping)
         self._turns: "queue.Queue" = queue.Queue()
         self._threads: dict = {}

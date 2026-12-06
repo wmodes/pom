@@ -33,7 +33,7 @@ from common import AUDIO, ROOT, EventLog, write_meta  # noqa: E402
 sys.path.insert(0, str(ROOT / "src"))
 from pom.bookkeeper import Bookkeeper  # noqa: E402
 from pom.config import Config  # noqa: E402
-from pom.listening import Eavesdropper, MicDeck, RollingCutter, WhisperModelClient  # noqa: E402
+from pom.listening import TranscriptionPipeline, MicDeck, RollingCutter, WhisperModelClient  # noqa: E402
 
 ARECORD = Path(__file__).resolve().parent / "arecord_from_wav.py"
 MIN_NEW_SECONDS = 1.0                 # back to back: the least new audio worth a round (whisper_streaming's min_chunk)
@@ -89,7 +89,7 @@ def main() -> None:
     if args.practice == "backtoback":
         cutter = BackToBackCutter(client, listening, bookkeeper=bookkeeper,
                                   caught_up=lambda total: total >= log.now() - CAUGHT_UP_SECONDS)
-    ears = Eavesdropper(deck, client, listening, cutter=cutter, bookkeeper=bookkeeper)
+    ears = TranscriptionPipeline(deck, client, listening, cutter=cutter, bookkeeper=bookkeeper)
     for take in ears.hear():
         if take.words:
             log.write(take.words, end=take.ends_at)

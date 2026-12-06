@@ -38,7 +38,7 @@ from common import ROOT, EventLog, write_meta  # noqa: E402
 sys.path.insert(0, str(ROOT / "src"))
 from pom.bookkeeper import Bookkeeper  # noqa: E402
 from pom.config import Config  # noqa: E402
-from pom.listening import Eavesdropper, MicDeck, RollingCutter, Segment, Tracks, WhisperModelClient  # noqa: E402
+from pom.listening import TranscriptionPipeline, MicDeck, RollingCutter, Segment, Tracks, WhisperModelClient  # noqa: E402
 from pom.listening.audio_format import FRAME_SECONDS  # noqa: E402
 from pom.listening.rolling_cutter import _NOISE_KEPT, _REHEARD_SLACK, _SHORTEST_WINDOW, join_unfinished  # noqa: E402  (held variables 14, 15, 19)
 from pom.listening.track_splitter import KIND_NONE, KIND_SPEECH  # noqa: E402
@@ -187,7 +187,7 @@ def main() -> None:
                 drops.append({"t": round(log.now(), 1), "dropped_frames": seen})
 
     threading.Thread(target=watch_drops, daemon=True).start()
-    ears = Eavesdropper(deck, client, listening, splitter=splitter, cutter=cutter, bookkeeper=bookkeeper)
+    ears = TranscriptionPipeline(deck, client, listening, splitter=splitter, cutter=cutter, bookkeeper=bookkeeper)
     for take in ears.hear():
         if take.words:
             log.write(take.words, end=take.ends_at)

@@ -17,7 +17,7 @@ class FakeWall:
 
 
 class FakeRoom:
-    """Stands in for an Eavesdropper: its clock is where it began plus the real seconds since, and it remembers what it was asked."""
+    """Stands in for a TranscriptionPipeline: its clock is where it began plus the real seconds since, and it remembers what it was asked."""
 
     def __init__(self, began_at, wall_then):
         self.began_at, self.wall_then, self.asked = began_at, wall_then, []

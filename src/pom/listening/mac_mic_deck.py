@@ -34,7 +34,7 @@ class MacMicDeck(MicDeck):
     Attributes:
         logger: Where it says its problems (no ffmpeg, the microphone stopped, frames dropped). CRITICAL means no sound will come.
         listening: The `[listening]` settings it was handed (it reads `buffer_seconds`).
-        dropped_frames: How many frames were thrown away because the eavesdropper fell behind.
+        dropped_frames: How many frames were thrown away because the transcription pipeline fell behind.
     """
 
     _TOOL = "ffmpeg"

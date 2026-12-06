@@ -1,6 +1,6 @@
 """AudioDeck: what the listening side needs from anywhere sound comes from.
 
-The Eavesdropper does not care whether the sound is a microphone or a recording. It needs only an object that hands out
+The TranscriptionPipeline does not care whether the sound is a microphone or a recording. It needs only an object that hands out
 audio in frames and can be closed. The Printer uses a MicDeck; a WavDeck replays a recording, for tests and for
 trying a change on a meeting we already have.
 

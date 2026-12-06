@@ -9,6 +9,16 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **The Eavesdropper is now the TranscriptionPipeline** (2026-12-05, Wes; Design Audit 04 item 12). The name says what it does: the loop
+  that turns the room's sound into transcribed takes (deck, rolling cutter, whisper, track splitter). The module is
+  `src/pom/listening/transcription_pipeline.py`, with `TranscriptionPipeline` and `TranscriptionPipelineError`; its tests are
+  `tests/listening/test_transcription_pipeline.py`. Its timing line now reads "transcription pipeline: listening begins at stream … s",
+  so the `logmute_regex_whitelist` pattern in `config/pom.toml` follows it, and `report_delays.py` reads both the new line and the old
+  "eavesdropper:" one, so journals from before today still report. The Lexicon gains "transcription" and "transcription pipeline". The
+  two whisper bakeoff contestants had only their import and constructor lines changed, so they still run. The historical text there,
+  in older changelog entries and in Audits 02 and 03 stays as written. No behaviour changes. Tests: a journal from before the rename
+  still begins the room. Mutation checks on the new pattern: 2 mutants, both killed.
+
 - **The monitor's chart keeps a usable height on a phone** (2026-12-05, Wes: "make it a fixed height and scrollable, starting shifted
   to the right"). The chart used to shrink with the screen, about 70 px tall on a phone. Now it is never less than the new `[chart]`
   setting `screen_height_pixels` (170) at its own shape (816 px wide); on a narrower screen, a phone either way up or a narrow window,

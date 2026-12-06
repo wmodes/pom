@@ -7,7 +7,7 @@ BarKeeper rule on it, and `watch()` yields the Attempt. The one that qualified (
 Design decisions, and why:
   * `watch()` is a plain generator, like the HingeFinder's `find()`, so this module needs no threads of its own. It blocks while it waits
     for keys. The Conductor runs it in a thread of its own, beside the HingeFinder's.
-  * The same two calls as the Eavesdropper, so the Conductor treats both ears alike: `pause()` when a turn takes the floor and
+  * The same two calls as the TranscriptionPipeline, so the Conductor treats both ears alike: `pause()` when a turn takes the floor and
     `skip_ahead()` when it yields it. While paused, a finished line is read (so the terminal's buffer is kept empty) but thrown away
     unscored: nothing is sent to the scorer model during a turn, and a line typed over a portent is not an answer to it. A line typed during a
     turn is counted in `dropped_lines`, never kept. Both calls only set a flag and return at once, from any thread.

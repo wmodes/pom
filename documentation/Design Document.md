@@ -84,7 +84,7 @@ typewriter
 
 | Stage | Status |
 |---|---|
-| Listening: microphone, audio decks, cutting, whisper client, track split, TakeCutter, Eavesdropper | Built (`src/pom/listening/`); matched against the experiment on a recorded meeting; has heard a live room on the Pi |
+| Listening: microphone, audio decks, cutting, whisper client, track split, TakeCutter, TranscriptionPipeline | Built (`src/pom/listening/`); matched against the experiment on a recorded meeting; has heard a live room on the Pi |
 | Scoring: clip filter, scorer model client, circuit breaker, warm-up | Built (`src/pom/scoring/`) |
 | Qualifying: `BarKeeper` and its bars | Built (`src/pom/qualifying/`) |
 | Hinge: the sentence that qualified | Decided; the hand-off is the Conductor's |
@@ -161,11 +161,11 @@ Mac to Pi by `git push` and `git pull`, never by copying files. The Pi is the cl
    - Room tone such as "(dog barks)" or "[Music]" is not scored by default (a hallucinated "(gunshot)" scored 8.0; `score_room_tone` turns it on). It is kept as a short list of recent sounds, to give the oracle as context (*proposed*).
    - Blanks such as "[BLANK_AUDIO]" are dropped.
 5. TakeCutter (*built*): cuts the words into clips stamped with a time. Sentences are what get scored; clauses and phrases remain available behind a setting.
-6. Eavesdropper (*built*): joins the microphone, the cutter and the track splitter. `hear()` is a plain generator the Conductor runs in a thread; it yields a `Take` (the new words and their kind, the new room tone, and where in the stream it ended) for each segment that holds something new, skipping repeats and remembering the last six bits of room tone. After three rounds in a row with no speech it asks whisper once, without the voice detector, for lyrics and room tone. Whisper being down is one warning for each outage; the audio is kept and tried again.
+6. TranscriptionPipeline (*built*): joins the microphone, the cutter and the track splitter. `hear()` is a plain generator the Conductor runs in a thread; it yields a `Take` (the new words and their kind, the new room tone, and where in the stream it ended) for each segment that holds something new, skipping repeats and remembering the last six bits of room tone. After three rounds in a row with no speech it asks whisper once, without the voice detector, for lyrics and room tone. Whisper being down is one warning for each outage; the audio is kept and tried again.
 
 #### Known limit
 
-The room-tone pass hears about two seconds, not ten: a stretch with no speech is trimmed to its last two seconds first, so lyrics sung between passes are mostly missed. Fixing it means the Eavesdropper keeping its own recent audio. Inherited from the experiment.
+The room-tone pass hears about two seconds, not ten: a stretch with no speech is trimmed to its last two seconds first, so lyrics sung between passes are mostly missed. Fixing it means the TranscriptionPipeline keeping its own recent audio. Inherited from the experiment.
 
 #### The known-good hearing setup
 
@@ -421,10 +421,10 @@ The output validation hook ([scripts/dev/library/validate_output.py](../scripts/
 
 ### The keyboard: what people type
 
-People can type to the Printer, and typed input has its own way in, not the Eavesdropper.
+People can type to the Printer, and typed input has its own way in, not the TranscriptionPipeline.
 
 - The `TypedLineScorer` (`src/pom/keyboard/`) has the Scorer score the line (one sentence, no context), multiplies the score by `typed_lines_score_multiplier` (1.5, uncapped: a typed 7 beats any spoken 9), and the same bar judges it through `BarKeeper.rule_typed()`. There is no cooldown, a qualifying typed line does not start one, and a line under the bar is silently ignored. Every typed line then goes to the bar by the same rule as a qualifier, with its own dial, `typed_lines_bar_influence`.
-- The `KeyboardWatcher` (`src/pom/conductor/`) is the typed-line twin of the hinge finder: it reads each finished line from the terminal (one-second poll), has the TypedLineScorer score it and the BarKeeper rule on it, and yields the attempt; the one that qualified is the hinge, exactly as for the room. It has the Eavesdropper's `pause()` and `skip_ahead()`: a line that finishes during a turn is still read (so the terminal's buffer stays empty) but dropped unscored and counted. A terminal or scorer that raises is one warning naming the error type and a short pause, never the end of the watching.
+- The `KeyboardWatcher` (`src/pom/conductor/`) is the typed-line twin of the hinge finder: it reads each finished line from the terminal (one-second poll), has the TypedLineScorer score it and the BarKeeper rule on it, and yields the attempt; the one that qualified is the hinge, exactly as for the room. It has the TranscriptionPipeline's `pause()` and `skip_ahead()`: a line that finishes during a turn is still read (so the terminal's buffer stays empty) but dropped unscored and counted. A terminal or scorer that raises is one warning naming the error type and a short pause, never the end of the watching.
 
 ### Conducting: running a turn
 
@@ -457,7 +457,7 @@ Printing has priority over listening (decided 2026-11-02). A portent costs minut
 
 #### Pausing the ears, like a tape deck
 
-*Built*, in the Eavesdropper. The Conductor calls `Eavesdropper.pause()` the moment a turn takes the floor and `skip_ahead()` when it yields it. While paused, the listening thread keeps reading frames from the deck but throws them away and asks whisper nothing, so the microphone's buffer never overflows; a segment whisper had transcribed but not yet handed on is dropped as well, and the hinge finder stops scoring the rest of the take being cut, so nothing reaches the scorer mid-turn. `skip_ahead()` ends the pause with a clean slate: the cutter forgets its audio and any half-finished segment, the repeat memory is cleared (so the same words said after the turn are heard), and the cutter's clock moves forward by the sound that went by unheard.
+*Built*, in the TranscriptionPipeline. The Conductor calls `TranscriptionPipeline.pause()` the moment a turn takes the floor and `skip_ahead()` when it yields it. While paused, the listening thread keeps reading frames from the deck but throws them away and asks whisper nothing, so the microphone's buffer never overflows; a segment whisper had transcribed but not yet handed on is dropped as well, and the hinge finder stops scoring the rest of the take being cut, so nothing reaches the scorer mid-turn. `skip_ahead()` ends the pause with a clean slate: the cutter forgets its audio and any half-finished segment, the repeat memory is cleared (so the same words said after the turn are heard), and the cutter's clock moves forward by the sound that went by unheard.
 
 Decided 2026-11-02: the turn's time counts, so audio time keeps matching real time and the 60-second cooldown and the bar's memory run through the turn (otherwise a 60-second turn would stretch the cooldown to two minutes). Both calls only set a flag and return at once, from any thread; the listening thread does the dropping, so no state is shared. A whisper request already in flight when the pause begins finishes first and its result is dropped.
 
@@ -465,9 +465,9 @@ Decided 2026-11-02: the turn's time counts, so audio time keeps matching real ti
 
 *Built*: `src/pom/conductor/conductor.py` and `src/pom/printer.py` (`python -m pom`).
 
-- First come, first served. An attempt that qualified asks the FloorKeeper for the floor. The first to ask gets a Turn and the other hinge is dropped, with a line in the log. The turn goes to the turn thread, never run on the one that found it: the room thread must go on reading sound (which the paused Eavesdropper throws away) or the microphone's buffer would overflow while the Printer is busy.
+- First come, first served. An attempt that qualified asks the FloorKeeper for the floor. The first to ask gets a Turn and the other hinge is dropped, with a line in the log. The turn goes to the turn thread, never run on the one that found it: the room thread must go on reading sound (which the paused TranscriptionPipeline throws away) or the microphone's buffer would overflow while the Printer is busy.
 - The ears shut the moment the floor is taken, and open again by looking, not by being told: every second the watching thread compares the floor with the ears, and if the floor is listening and the ears are shut it calls `skip_ahead()`. So a turn that ends any way at all, including the watchdog cutting it off, cannot leave the Printer deaf.
-- The room is built again each time it ends. The entry point gives the Conductor a `room_factory` that makes a fresh deck, Eavesdropper and hinge finder (the BarKeeper and the scorer are shared, so the memory of the room's scores survives). Each new room begins where the stream clock stands. A microphone that is unplugged ends the hinge finder; the Conductor builds a new room after `restart_pause_seconds`, so plugging the microphone back in is all it needs. A recording that ends is the end of the run. A thread that dies unexpectedly is started again by the watching thread.
+- The room is built again each time it ends. The entry point gives the Conductor a `room_factory` that makes a fresh deck, TranscriptionPipeline and hinge finder (the BarKeeper and the scorer are shared, so the memory of the room's scores survives). Each new room begins where the stream clock stands. A microphone that is unplugged ends the hinge finder; the Conductor builds a new room after `restart_pause_seconds`, so plugging the microphone back in is all it needs. A recording that ends is the end of the run. A thread that dies unexpectedly is started again by the watching thread.
 - **One wiring for the Printer, the testbenches and the tests: the PrinterBuilder.** `build_printer` used to be one function whose parts no one else could reach, so 13 dev scripts built the parts again by hand and two of the copies broke unnoticed. Now `PrinterBuilder` (`src/pom/printer_builder.py`) builds each part the first time it is asked for and keeps it (`functools.cached_property`), so a testbench asks for `builder.scorer` or `builder.printer` instead of copying how they are made, and a part can be replaced by setting it before it is first asked for. A testbench watches each attempt and turn through `on_attempt` and `on_turn`, called after the Printer's own handling; the Printer itself never logs what was said.
 - **One clock for the whole Printer: the Timekeeper.** Stream time (seconds of sound heard, going on through silence and through turns) is the timeline the bar, the cooldown, the chart and the typed lines all stamp their moments on, so they read one clock. The entry point builds one `Timekeeper` (`src/pom/timekeeper/`), has it follow the room that is listening now, and hands every part that needs "now" the same `timekeeper.now`. Before the first room it runs on real seconds from the Printer's start, so a typed line before the microphone is up lands on the same timeline as the room after it. (Before it, typed lines ran on a clock of their own that started earlier than the room's; the BarKeeper, which never lets time run backwards, then held the cooldown and the bar's fading still until the room caught up.)
 - It starts whatever state the world is in. At boot the servers, the microphone and the printer come up in no particular order and nobody is there to restart anything. A server that does not answer yet is a line in the log; each client recovers when its server arrives, a turn waits for the printer, and a monitoring site that cannot start (no password, port taken) is a warning, not a stop.
@@ -523,7 +523,7 @@ src/pom/
   printer_builder.py                             the PrinterBuilder: every part, built from one Config, for the Printer and the testbenches
   library/     catalog, circulation, bibliomancer, endings
   listening/   audio_deck, mic_deck, wav_deck, mac_mic_deck, audio_format,
-               whisper_model_client, rolling_cutter, track_splitter, take_cutter, eavesdropper
+               whisper_model_client, rolling_cutter, track_splitter, take_cutter, transcription_pipeline
   scoring/     word_tagger, scorer_model_client, clip_scorer, scorer_warmer
                fallback_scorer                   shelved, unused
   qualifying/  bar_keeper, attempt, bar, bar_keeper_factory,

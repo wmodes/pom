@@ -1,13 +1,13 @@
 """Tests for pom.conductor.hinge_finder: sound in, hinges out.
 
-The Eavesdropper and the Scorer are small fakes (what they do is tested elsewhere); the TakeCutter and the
+The TranscriptionPipeline and the Scorer are small fakes (what they do is tested elsewhere); the TakeCutter and the
 BarKeeper are the real ones, because how the finder joins them is the point.
 """
 
 import pytest
 
 from pom.defaults import ListeningSettings, QualifyingSettings
-from pom.listening.eavesdropper import Eavesdropper
+from pom.listening.transcription_pipeline import TranscriptionPipeline
 from pom.listening.whisper_model_client import Segment
 from pom.listening import ClipLevel, Take, TakeCutter
 from pom.listening.take_cutter import Clip
@@ -19,7 +19,7 @@ QUIET = 2.0
 LOUD = 9.0
 
 
-class FakeEavesdropper:
+class FakeTranscriptionPipeline:
     """Hears the segments it was given, then ends. A test sets `paused` (or an `on_each` hook does) to play a turn beginning."""
 
     def __init__(self, segments, on_each=None):
@@ -73,10 +73,10 @@ def bar_keeper(min_scores=3, cooldown=60.0):
 
 
 def finder(segments, scores=None, score_room_tone=False, take_cutter=None, scored_by=ScoredBy.MODEL, **tracking):
-    eavesdropper, scorer = FakeEavesdropper(segments), FakeScorer(scores, scored_by)
-    made = HingeFinder(eavesdropper, take_cutter or TakeCutter(ListeningSettings()), scorer, bar_keeper(**tracking),
+    pipeline, scorer = FakeTranscriptionPipeline(segments), FakeScorer(scores, scored_by)
+    made = HingeFinder(pipeline, take_cutter or TakeCutter(ListeningSettings()), scorer, bar_keeper(**tracking),
                        ListeningSettings(score_room_tone=score_room_tone))
-    return made, eavesdropper, scorer
+    return made, pipeline, scorer
 
 
 def found(made):
@@ -241,16 +241,16 @@ class TestRoomToneSounds:
 
 
 class TestClosingAndReporting:
-    def test_closing_closes_the_eavesdropper(self):
-        made, eavesdropper, _ = finder([])
+    def test_closing_closes_the_transcription_pipeline(self):
+        made, pipeline, _ = finder([])
         made.close()
-        assert eavesdropper.closed == 1
+        assert pipeline.closed == 1
 
     def test_closing_twice_is_safe(self):
-        made, eavesdropper, _ = finder([])
+        made, pipeline, _ = finder([])
         made.close()
         made.close()
-        assert eavesdropper.closed == 2
+        assert pipeline.closed == 2
 
     def test_there_is_nothing_to_report_when_all_went_well(self, logged):
         made, _, _ = finder([segment("Hello there.")])
@@ -275,7 +275,7 @@ class TestTheTimingLine:
 
     def test_a_scoring_says_where_it_was_heard_and_how_long_it_took(self, logged):
         clock = [500.0]
-        made = HingeFinder(FakeEavesdropper([segment("The dog barks at ghosts.", ends_at=12.5)]), TakeCutter(ListeningSettings()),
+        made = HingeFinder(FakeTranscriptionPipeline([segment("The dog barks at ghosts.", ends_at=12.5)]), TakeCutter(ListeningSettings()),
                            SlowScorer(clock, 1.75), bar_keeper(), ListeningSettings(), stream_now=lambda: clock[0])
         found(made)
         assert logged.of(made).infos() == ["scored a speech of 5 words heard at stream 12.5 s in 1.8 s: did not qualify"]
@@ -296,34 +296,34 @@ class TestNothingSaidInTheRoomIsKept:
 
 
 class TestWhilePaused:
-    """While the Eavesdropper is paused (a turn), nothing is scored: the rest of the take and any take that arrives are dropped."""
+    """While the TranscriptionPipeline is paused (a turn), nothing is scored: the rest of the take and any take that arrives are dropped."""
 
     def test_the_rest_of_a_take_is_not_scored(self):
-        made, eavesdropper, scorer = finder([segment("One. Two. Three.")])
+        made, pipeline, scorer = finder([segment("One. Two. Three.")])
         sentences = made.find()
         assert next(sentences).text == "One."
-        eavesdropper.paused = True
+        pipeline.paused = True
         assert list(sentences) == []
         assert [text for text, _ in scorer.asked] == ["One."]
 
     def test_the_rest_of_the_room_tone_is_not_yielded(self):
-        made, eavesdropper, scorer = finder([segment(room_tone=("(a)", "(b)"))], score_room_tone=True)
+        made, pipeline, scorer = finder([segment(room_tone=("(a)", "(b)"))], score_room_tone=True)
         sounds = made.find()
         assert next(sounds).text == "(a)"
-        eavesdropper.paused = True
+        pipeline.paused = True
         assert list(sounds) == []
         assert [text for text, _ in scorer.asked] == ["(a)"]
 
     def test_a_take_that_arrives_while_paused_is_not_scored(self):
-        made, eavesdropper, scorer = finder([segment("One."), segment("Two.")])
-        eavesdropper.paused = True
+        made, pipeline, scorer = finder([segment("One."), segment("Two.")])
+        pipeline.paused = True
         assert found(made) == [] and scorer.asked == []
 
     def test_scoring_goes_on_once_the_pause_ends(self):
-        def unpause_for_the_second_take(eavesdropper, number):
-            eavesdropper.paused = number == 0
-        made, eavesdropper, scorer = finder([segment("One."), segment("Two.")])
-        eavesdropper.on_each = unpause_for_the_second_take
+        def unpause_for_the_second_take(pipeline, number):
+            pipeline.paused = number == 0
+        made, pipeline, scorer = finder([segment("One."), segment("Two.")])
+        pipeline.on_each = unpause_for_the_second_take
         # take 0 is heard while paused and dropped; take 1 arrives after the pause ended
         assert [a.text for a in found(made)] == ["Two."]
 
@@ -333,7 +333,7 @@ class TestWhilePaused:
 
 
 class TestARoomThatStartsAgain:
-    """The real Eavesdropper, HingeFinder and BarKeeper, with a stand-in for whisper that says a strong sentence in every round. The Conductor builds the
+    """The real TranscriptionPipeline, HingeFinder and BarKeeper, with a stand-in for whisper that says a strong sentence in every round. The Conductor builds the
     room again when it fails; if the new room's clock began again at 0 the BarKeeper, which holds time at the latest it has seen, would stand still."""
 
     class StrongSentences:
@@ -356,9 +356,9 @@ class TestARoomThatStartsAgain:
 
     @staticmethod
     def hear_for(seconds, keeper, start_seconds=0.0, now=0.0):
-        """A room of `seconds` of sound that begins its clock at `start_seconds`; returns its Eavesdropper and the attempts it gave."""
-        from tests.listening.test_eavesdropper import ScriptedDeck
-        ears = Eavesdropper(ScriptedDeck(seconds), TestARoomThatStartsAgain.StrongSentences(), ListeningSettings(), start_seconds=start_seconds, wall=lambda: now)
+        """A room of `seconds` of sound that begins its clock at `start_seconds`; returns its TranscriptionPipeline and the attempts it gave."""
+        from tests.listening.test_transcription_pipeline import ScriptedDeck
+        ears = TranscriptionPipeline(ScriptedDeck(seconds), TestARoomThatStartsAgain.StrongSentences(), ListeningSettings(), start_seconds=start_seconds, wall=lambda: now)
         finder = HingeFinder(ears, TakeCutter(ListeningSettings()), TestARoomThatStartsAgain.EverythingIsStrong(), keeper, ListeningSettings())
         return ears, list(finder.find())
 
@@ -401,8 +401,8 @@ class TestAnAttemptCarriesCheckedValues:
     """The take's time and the score are checked before they go to the BarKeeper or into the Attempt (Design Audit 04 item 3)."""
 
     def test_a_take_time_that_is_not_a_number_is_the_stream_time_now(self, logged):
-        eavesdropper = FakeEavesdropper([segment("The dog barks.", ends_at=float("nan"))])
-        made = HingeFinder(eavesdropper, TakeCutter(ListeningSettings()), FakeScorer(), bar_keeper(), ListeningSettings(), stream_now=lambda: 77.0)
+        pipeline = FakeTranscriptionPipeline([segment("The dog barks.", ends_at=float("nan"))])
+        made = HingeFinder(pipeline, TakeCutter(ListeningSettings()), FakeScorer(), bar_keeper(), ListeningSettings(), stream_now=lambda: 77.0)
         assert [s.heard_at for s in found(made)] == [77.0]
         assert logged.of(made).warnings()[0].startswith("HingeFinder.find was given a heard_at of NaN")
 

@@ -11,7 +11,7 @@ Design decisions, and why:
     is then on the same timeline as the room after it.
   * A NEW ROOM BEGINS WHERE THE CLOCK STANDS. The entry point gives each new room `now()` as its start and then `follow`s it, so the clock
     carries on without a jump. Between a room that stopped and the next one, the old room's clock already runs on by real seconds
-    (`Eavesdropper.stream_time_at`), so nothing else is needed for that gap.
+    (`TranscriptionPipeline.stream_time_at`), so nothing else is needed for that gap.
   * Time while a room is followed is the room's, counted in audio received, so a recording replayed fast runs on the recording's time.
   * One lock guards which room is followed, and the room is asked the time outside it, so a slow or re-entrant room never blocks a reader.
 """
@@ -45,6 +45,6 @@ class Timekeeper:
         return room.stream_time_at(wall_now)
 
     def follow(self, room) -> None:
-        """From now on the clock is this room's (an Eavesdropper, begun at `now()` so the time carries on)."""
+        """From now on the clock is this room's (a TranscriptionPipeline, begun at `now()` so the time carries on)."""
         with self._lock:
             self._room = room

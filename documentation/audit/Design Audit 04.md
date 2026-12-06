@@ -266,10 +266,13 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
   - **Already known for the reconciliation** (noted as items here closed them):
     - Item 5 (2026-11-27): D9.2 and D9.3 are done (one ModelComms per model; one "is it up?"). In 02, H27's `PING_TIMEOUT=5` is gone,
       and H26 (the HTTP calls honour proxy settings) is still true but now in one place, ModelComms, whose `requests` reads them too.
-  - **Also here (added 2026-11-28, Wes):** rename `Eavesdropper` to `TranscriptionPipeline` (`src/pom/listening/eavesdropper.py`). Its job
+  - [x] **Also here (added 2026-11-28, Wes; done 2026-12-05):** rename `Eavesdropper` to `TranscriptionPipeline` (`src/pom/listening/eavesdropper.py`). Its job
     is the loop that turns sound into transcribed Takes (deck → cutter → whisper → splitter); "Eavesdropper" does not say what it does to
     what. Done at the rebuild after the Whisper Bakeoff (`documentation/testing/Whisper Bakeoff.md`), not before; "transcription" goes in
     the Lexicon then. The bakeoff is finished (2026-11-28, run 11's settings live on pom1), so the rename is no longer waiting on it.
+    Done: the module is `transcription_pipeline.py`, its log line says "transcription pipeline: listening begins …" (the whitelist
+    and `report_delays.py` follow; the script still reads older journals), and the Lexicon has "transcription". The two whisper
+    bakeoff contestants had only their import and constructor lines changed, so they still run; their text is the record.
   - **Afterwards** this audit is the one list of what is left, and 01 to 03 are records.
 
 - [ ] **13. Listening waits on scoring: hearing, whisper and the Scorer run one after another on one thread** (raised by Wes,
@@ -277,9 +280,10 @@ item 6 is corrected (printing after a lost floor is by design; the staleness is 
   toward speaking" (a fault "must never … leave the Printer deaf"); "one class, one job".
   - **The chain**, all on the Conductor's room thread, each a plain generator pulled by the next:
     1. The Conductor takes attempts from `HingeFinder.find()` (`conductor.py:220-221`).
-    2. The HingeFinder takes what was heard from `Eavesdropper.hear()`, cuts it into sentences, and scores each one with a request to the
+    2. The HingeFinder takes what was heard from `TranscriptionPipeline.hear()`, cuts it into sentences, and scores each one with a request to the
        scorer model, then asks the BarKeeper (`hinge_finder.py:75-103`).
-    3. The Eavesdropper reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due (`eavesdropper.py:170-205`).
+    3. The TranscriptionPipeline reads sound from the deck, feeds the RollingCutter, and runs a whisper round when one is due
+       (`transcription_pipeline.py:170-205`).
   - **Consequence:** while a whisper round runs, and while every sentence it produced is scored, no sound is read. The microphone's own
     reader thread keeps recording into a buffer of `[listening] buffer_seconds` (10 s); once that is full the oldest sound is thrown
     away (`mic_deck.py:103-144`, the warning "sound is arriving faster than it is used"). Sound is heard late while the buffer fills,

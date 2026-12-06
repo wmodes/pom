@@ -1,7 +1,7 @@
 """The TypedLineScorer: a line typed at the keyboard in, an Attempt out.
 
 Someone at the terminal's keyboard (whatever output device is attached) can type back. That is not the room being overheard but a person speaking to the Printer
-directly, so it does not go through the Eavesdropper or the HingeFinder. This is its own way in: `score(line)` has the Scorer score the
+directly, so it does not go through the TranscriptionPipeline or the HingeFinder. This is its own way in: `score(line)` has the Scorer score the
 line, multiplies the score by the score multiplier, and has the BarKeeper say whether it stands above the bar. The result is the same
 Attempt the HingeFinder yields (with `kind` "typed"), so whatever takes the finder's sentences, the Conductor and the
 monitoring site among them, takes these too, and a hinge is a hinge whichever way it came.
@@ -14,7 +14,7 @@ Design decisions, and why:
   * HOW IT GOES TO THE BAR. Every typed line, above the bar or below it, goes in by the same rule as a qualifier: as the bar plus
     `bar_influence` of the way up to the (multiplied) score. 1 is the score itself, 0 is the bar itself (it does not move the bar), and the
     number is not limited to 0 to 1. Both it and the score multiplier are in the config (`[qualifying]`).
-  * Time is the stream's. `clock` gives seconds on the same timeline as the Eavesdropper's (`heard_at`), so the BarKeeper never sees time
+  * Time is the stream's. `clock` gives seconds on the same timeline as the TranscriptionPipeline's (`heard_at`), so the BarKeeper never sees time
     run backwards. The Conductor passes the clock it uses for listening.
   * Nothing here may stop the oracle (see pom/__init__.py). A line the Scorer cannot score, or that is blank, gives an unscored
     sentence the BarKeeper ignores; a bad score multiplier is replaced by its default with a warning (`strict` raises instead).
@@ -53,7 +53,7 @@ class TypedLineScorer:
             scorer: A Scorer (anything with score_text(text, heard_at) giving a score and scored_by).
             bar_keeper: The BarKeeper the room's sentences also meet (anything with bar_at, window_size_at,
                 rule_typed and counted).
-            clock: Gives now, in seconds on the Eavesdropper's timeline.
+            clock: Gives now, in seconds on the TranscriptionPipeline's timeline.
             qualifying: The `[qualifying]` section: `typed_lines_score_multiplier` (what a score is multiplied by before it meets the bar)
                 and `typed_lines_bar_influence` (how far up from the bar to the typed score it goes into the bar: 1 is the score itself, 0
                 is the bar itself; any number).

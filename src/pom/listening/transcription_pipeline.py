@@ -1,4 +1,4 @@
-"""The Eavesdropper: sound in, what was heard out.
+"""The TranscriptionPipeline: sound in, what was heard out.
 
 It joins the parts of the listening side. Sound comes from an AudioDeck; the RollingCutter feeds it to whisper
 every few seconds and keeps the segments whisper finished; the TrackSplitter splits each segment into words, room tone
@@ -16,7 +16,7 @@ Two things beyond the cutter, both from the hearing-debug experiment:
     makes things up, so it is thrown away). `room_tone_pass_every` 0 turns the pass off.
     KNOWN LIMIT, inherited from the experiment: the pass can only hear what the cutter still holds, and a stretch with no
     speech is trimmed to its last two seconds before the pass runs, so in practice it listens to about two seconds, not
-    `room_tone_pass_seconds`. Hearing the whole stretch would need the Eavesdropper to keep its own recent audio.
+    `room_tone_pass_seconds`. Hearing the whole stretch would need the TranscriptionPipeline to keep its own recent audio.
   * PAUSE AND SKIP AHEAD, like a tape deck. While the Printer takes a turn (writing and printing) it must not call whisper and must
     not later hear its own printing. `pause()` stops the listening: the thread in `hear()` keeps reading frames from the deck,
     so the deck's buffer never overflows, but throws them away and asks whisper nothing; whatever whisper had already
@@ -33,8 +33,8 @@ Design decisions, and why:
     behind the room the hearing is. Nothing heard is in them.
   * `hear()` is a plain generator, so this module needs no threads and no event loop. It blocks while it waits for sound
     and while whisper works. The Conductor runs it in a thread of its own. A MicDeck reads the microphone in a
-    thread of its own, so sound is not lost while the Eavesdropper waits for whisper.
-  * THE STREAM CLOCK CARRIES ON ACROSS A RESTART. If the room has to be heard again (this Eavesdropper is replaced after a failure), the new one is given
+    thread of its own, so sound is not lost while the TranscriptionPipeline waits for whisper.
+  * THE STREAM CLOCK CARRIES ON ACROSS A RESTART. If the room has to be heard again (this TranscriptionPipeline is replaced after a failure), the new one is given
     `start_seconds`, where the stream clock stands now: the Timekeeper (pom.timekeeper), which follows the room that is listening and reads its
     `stream_time_at` (the old clock, the sound that went by unheard, and the real seconds since sound last arrived), so stream time keeps matching real
     time, the same idea as `skip_ahead` after a turn. A clock that began again at 0 would run behind the BarKeeper's,
@@ -45,7 +45,7 @@ Design decisions, and why:
     live run would have; the hearing-debug experiment, whose audio thread ran ahead, looked further on.)
   * Nothing here may stop the oracle (see pom/__init__.py). Whisper being down is a warning in the log, once for each
     outage, and the audio is kept and tried again. A bad setting is replaced by its default and recorded.
-    `strict=True` raises EavesdropperError instead, for tests and dev tools.
+    `strict=True` raises TranscriptionPipelineError instead, for tests and dev tools.
   * Neither what was said nor the audio is logged.
   * The settings are passed in (the entry point takes them from Config); this module never reads Config.
 """
@@ -67,8 +67,8 @@ DEBUG = None   # None follows the project debug flag; True/False overrides it fo
 
 
 
-class EavesdropperError(ValueError):
-    """Raised for any eavesdropper problem, but only in strict mode (development and tests)."""
+class TranscriptionPipelineError(ValueError):
+    """Raised for any transcription pipeline problem, but only in strict mode (development and tests)."""
 
 
 @dataclass(frozen=True)
@@ -87,7 +87,7 @@ class Take:
     ends_at: float
 
 
-class Eavesdropper:
+class TranscriptionPipeline:
     """Turns a deck into the things that were said, sung or sounded in the room.
 
     Attributes:
@@ -110,14 +110,14 @@ class Eavesdropper:
                 old one's `stream_time_at` gave, so the clock carries on. Checked like every stream time (Design Audit 04 item 3): below 0 is 0,
                 and one that is not a number is the stream time now (`stream_now`), with a warning.
             wall: Returns seconds that steadily increase, for noting when sound last arrived (real time, not stream time). Injected so tests need not wait.
-            strict: Raise EavesdropperError on any problem instead of logging it; None (the default) follows the project's `strict` setting.
+            strict: Raise TranscriptionPipelineError on any problem instead of logging it; None (the default) follows the project's `strict` setting.
             bookkeeper: The Bookkeeper the entry point built; it hands this class its logger. None (a test or a tool) gives a plain one.
             stream_now: The stream time now (the Printer's Timekeeper's `now`, which has not begun to follow this room yet): the fallback value
                 for a `start_seconds` that is not a number, and the clock that times each whisper request for the log. None (a test or a tool)
                 gives a clock of its own, which begins at 0.
         """
-        self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, EavesdropperError, DEBUG, strict)
-        self.check = ValueChecker(self.logger, "Eavesdropper", stream_now)
+        self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, TranscriptionPipelineError, DEBUG, strict)
+        self.check = ValueChecker(self.logger, "TranscriptionPipeline", stream_now)
         self._stream_now = self.check.stream_now           # the Printer's one clock, for how long each whisper request took
         self._deck, self._client = deck, client
         self.listening = listening
@@ -173,7 +173,7 @@ class Eavesdropper:
         Yields each Take as whisper finishes it, a few seconds after it was said. It blocks while waiting.
         Whatever whisper had not yet finished when the sound ended is yielded last (unless paused).
         """
-        self.logger.info("eavesdropper: listening begins at stream %.1f s", self._cutter.total_seconds)
+        self.logger.info("transcription pipeline: listening begins at stream %.1f s", self._cutter.total_seconds)
         try:
             for frame in self._deck.frames():
                 self._last_sound_at = self._wall()

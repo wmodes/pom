@@ -160,8 +160,8 @@ def test_the_shipped_config_sets_each_logmute_setting(key, text, expected, defau
     assert tomllib.loads(path.read_text(encoding="utf-8")).get(key, default) == default     # commented out, it takes the default
 
 
-# The timing lines as the Printer writes them (the Eavesdropper's, HingeFinder's and Conductor's tests check these words).
-TIMING_LINES = ["eavesdropper: listening begins at stream 0.0 s",
+# The timing lines as the Printer writes them (the TranscriptionPipeline's, HingeFinder's and Conductor's tests check these words).
+TIMING_LINES = ["transcription pipeline: listening begins at stream 0.0 s",
                 "whisper: a round to stream 10.0 s answered in 2.3 s with 1 segment(s)",
                 "whisper: the room-tone pass at stream 15.0 s answered in 2.5 s",
                 "scored a speech of 5 words heard at stream 9.0 s in 1.5 s: qualified",
@@ -931,7 +931,7 @@ def test_the_shipped_config_finds_the_terminal_by_itself():
 
 
 def test_the_listening_settings_plug_straight_into_the_modules(logged):
-    from pom.listening import Eavesdropper, RollingCutter, WhisperModelClient
+    from pom.listening import TranscriptionPipeline, RollingCutter, WhisperModelClient
 
     class NoSound:
         def frames(self):
@@ -945,8 +945,8 @@ def test_the_listening_settings_plug_straight_into_the_modules(logged):
     settings = config.listening
     client = WhisperModelClient(settings, ModelComms(settings.whisper_url, config.modelcomms.health_timeout_seconds))
     cutter = RollingCutter(client, settings)
-    eavesdropper = Eavesdropper(NoSound(), client, settings)
-    assert logged.ok("pom.listening")                                    # the client, the cutter and the eavesdropper said nothing
+    pipeline = TranscriptionPipeline(NoSound(), client, settings)
+    assert logged.ok("pom.listening")                                    # the client, the cutter and the transcription pipeline said nothing
 
 
 # --- The [oracle] section --------------------------------------------------------------

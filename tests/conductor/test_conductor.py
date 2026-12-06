@@ -36,7 +36,7 @@ def wait_for(predicate, timeout=5.0):
 
 
 class FakeEars:
-    """Stands in for the Eavesdropper: remembers what it was told."""
+    """Stands in for the TranscriptionPipeline: remembers what it was told."""
 
     def __init__(self):
         self.events, self.paused, self.finder = [], False, None
@@ -52,7 +52,7 @@ class FakeEars:
     def close(self):
         self.events.append("close")
         if self.finder is not None:
-            self.finder.closed.set()               # closing the real Eavesdropper's deck is what ends hear(), and so find()
+            self.finder.closed.set()               # closing the real TranscriptionPipeline's deck is what ends hear(), and so find()
 
 
 class FakeFinder:

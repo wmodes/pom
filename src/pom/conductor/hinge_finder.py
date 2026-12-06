@@ -1,15 +1,15 @@
 """The HingeFinder: sound in, hinges out.
 
-It joins the listening side to the BarKeeper. The Eavesdropper says what was heard; the TakeCutter cuts the words into
+It joins the listening side to the BarKeeper. The TranscriptionPipeline says what was heard; the TakeCutter cuts the words into
 sentences; the Scorer scores each sentence; the BarKeeper says whether a score stands out enough to answer.
 `find()` yields one Attempt for each thing heard, and the one that qualified (`is_hinge`) is the hinge: the
 sentence the oracle will be asked about, word for word.
 
 Design decisions, and why:
-  * `find()` is a plain generator, like the Eavesdropper's `hear()`, so this module needs no threads. It blocks while it waits
+  * `find()` is a plain generator, like the TranscriptionPipeline's `hear()`, so this module needs no threads. It blocks while it waits
     for sound and while the Scorer works. The Conductor runs it in a thread of its own, and a testbench can print every
     Attempt, which is why the ones that did not qualify are yielded too.
-  * Time is the Eavesdropper's: counted in audio received, so a recording replayed at any speed qualifies exactly as a live run.
+  * Time is the TranscriptionPipeline's: counted in audio received, so a recording replayed at any speed qualifies exactly as a live run.
   * Only whole sentences are scored; clauses and phrases are not (the same rule the hearing-debug experiment used).
   * ROOM TONE. Room tone like "(dog barks)" is yielded either way, so a testbench can show it. With
     `[listening] score_room_tone` off (the default) it is not scored and the BarKeeper never sees it: `score` is None and
@@ -17,7 +17,7 @@ Design decisions, and why:
     hinge. How room tone scores is untried; whisper sometimes invents it.
   * Nothing here may stop the oracle (see pom/__init__.py). A Scorer that cannot score gives an unscored sentence, which the
     BarKeeper ignores; nothing is raised.
-  * AN ATTEMPT CARRIES CHECKED VALUES. The time a take ended (from the Eavesdropper) and the score (from the Scorer) are checked by the
+  * AN ATTEMPT CARRIES CHECKED VALUES. The time a take ended (from the TranscriptionPipeline) and the score (from the Scorer) are checked by the
     finder's ValueChecker before they go to the BarKeeper or into the Attempt (Design Audit 04 item 3), so every part downstream sees the
     same values: a time below 0 is 0 and one that is not a number is the stream time now (`stream_now`); a score below 0 is 0 and one that
     is not a number is None (unscored). Each with a warning.
@@ -25,9 +25,9 @@ Design decisions, and why:
     words, the stream time it was heard at, how long the Scorer took (on the Printer's one clock, `stream_now`) and the ruling, for
     `scripts/dev/pipeline/report_delays.py`.
   * Every part is passed in, already built (the entry point takes their settings from Config); this module never reads Config.
-  * Pausing while the oracle writes and the typewriter prints is the Conductor's job: it calls the Eavesdropper's `pause()`
+  * Pausing while the oracle writes and the typewriter prints is the Conductor's job: it calls the TranscriptionPipeline's `pause()`
     when a turn begins and `skip_ahead()` when it ends. The consumer keeps taking from `find()` the whole time, and while the
-    Eavesdropper is paused the rest of the take being cut is dropped unscored, so nothing is sent to the Scorer during a turn.
+    TranscriptionPipeline is paused the rest of the take being cut is dropped unscored, so nothing is sent to the Scorer during a turn.
 """
 from typing import Callable, Iterator, Optional
 
@@ -50,10 +50,10 @@ class HingeFinder:
         listening: The `[listening]` settings it was handed (it reads `score_room_tone`).
     """
 
-    def __init__(self, eavesdropper, take_cutter, scorer, bar_keeper, listening: ListeningSettings, bookkeeper: Optional[Bookkeeper] = None,
+    def __init__(self, transcription_pipeline, take_cutter, scorer, bar_keeper, listening: ListeningSettings, bookkeeper: Optional[Bookkeeper] = None,
                  stream_now: Optional[Callable[[], float]] = None):
         """Args:
-            eavesdropper: An Eavesdropper (anything with hear(), paused and close()).
+            transcription_pipeline: A TranscriptionPipeline (anything with hear(), paused and close()).
             take cutter: A TakeCutter that cuts words into sentences.
             scorer: A Scorer that scores a clip, or plain text with score_text().
             bar_keeper: A BarKeeper that says whether a score is a qualifier.
@@ -66,7 +66,7 @@ class HingeFinder:
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, debug=DEBUG)
         self.check = ValueChecker(self.logger, "HingeFinder", stream_now)
         self._stream_now = self.check.stream_now           # the Printer's one clock, for how long each scoring took
-        self._eavesdropper = eavesdropper
+        self._transcription_pipeline = transcription_pipeline
         self._take_cutter = take_cutter
         self._scorer = scorer
         self._bar_keeper = bar_keeper
@@ -75,17 +75,17 @@ class HingeFinder:
     def find(self) -> Iterator[Attempt]:
         """Yields an Attempt for each thing heard, as it is scored. Blocks while waiting for sound.
 
-        Ends when the Eavesdropper's sound ends or the finder is closed.
+        Ends when the TranscriptionPipeline's sound ends or the finder is closed.
         """
-        for heard in self._eavesdropper.hear():
+        for heard in self._transcription_pipeline.hear():
             for tone in heard.room_tone:
-                if self._eavesdropper.paused:
+                if self._transcription_pipeline.paused:
                     break
                 yield self._sentence(tone, ROOM_TONE, heard.ends_at, score_it=self.listening.score_room_tone)
             if not heard.words:
                 continue
             for clip in self._take_cutter.split(heard.words, heard_at=heard.ends_at):
-                if self._eavesdropper.paused:
+                if self._transcription_pipeline.paused:
                     break                  # a turn began: the rest of this take was said before it
                 if clip.level is ClipLevel.SENTENCE:
                     yield self._sentence(clip.text, heard.kind, heard.ends_at, clip=clip)
@@ -107,4 +107,4 @@ class HingeFinder:
 
     def close(self) -> None:
         """Stops listening. Safe to call more than once."""
-        self._eavesdropper.close()
+        self._transcription_pipeline.close()

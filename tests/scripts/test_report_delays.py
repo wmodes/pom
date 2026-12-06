@@ -1,6 +1,6 @@
 """Tests for scripts/dev/pipeline/report_delays.py: the Printer's timing lines joined into where the time goes, said to printed.
 
-The messages here are the ones the Eavesdropper, HingeFinder, Conductor and TurnTaker tests check word for word, so a change of wording on
+The messages here are the ones the TranscriptionPipeline, HingeFinder, Conductor and TurnTaker tests check word for word, so a change of wording on
 either side shows up as a failing test.
 """
 import importlib.util
@@ -26,8 +26,8 @@ def journal(clock: str, logger: str, message: str, level: str = "INFO") -> str:
 
 
 ONE_TURN = [
-    journal("14:00:00.000000", "pom.listening.eavesdropper", "eavesdropper: listening begins at stream 0.0 s"),
-    journal("14:00:10.500000", "pom.listening.eavesdropper", "whisper: a round to stream 10.0 s answered in 2.3 s with 1 segment(s)"),
+    journal("14:00:00.000000", "pom.listening.transcription_pipeline", "transcription pipeline: listening begins at stream 0.0 s"),
+    journal("14:00:10.500000", "pom.listening.transcription_pipeline", "whisper: a round to stream 10.0 s answered in 2.3 s with 1 segment(s)"),
     journal("14:00:13.000000", "pom.conductor.hinge_finder", "scored a speech of 5 words heard at stream 9.0 s in 1.5 s: qualified"),
     journal("14:00:13.100000", "pom.conductor.conductor", "conductor: the room's hinge heard at stream 9.0 s takes the floor (turn 1)"),
     journal("14:01:30.000000", "pom.conductor.turn_taker", "turn: a portent of 52 words was written in 76.0 s (1 attempt)"),
@@ -47,7 +47,7 @@ def read_all(script, lines):
 class TestReadingTheJournal:
     def test_a_printer_line_gives_its_wall_time_and_message(self, script):
         line = script.JournalLineParser().parse(ONE_TURN[0])
-        assert line.message == "eavesdropper: listening begins at stream 0.0 s" and line.wall > 0
+        assert line.message == "transcription pipeline: listening begins at stream 0.0 s" and line.wall > 0
 
     @pytest.mark.parametrize("text", ["2026-11-29T13:08:30.987047-0500 pom1 systemd[1]: Stopping pom.service - Printer of Mysteries...\n",
                                       "not a journal line at all\n", "2026-13-99T99:99:99.0-0500 pom1 python[1]: INFO pom.x: y\n"])
@@ -81,17 +81,21 @@ class TestOneTurn:
 class TestTheEdges:
     def test_a_room_that_begins_again_starts_the_clock_again(self, script):
         lines = ONE_TURN[:1] + [
-            journal("14:10:00.000000", "pom.listening.eavesdropper", "eavesdropper: listening begins at stream 590.0 s"),
-            journal("14:10:12.000000", "pom.listening.eavesdropper", "whisper: a round to stream 600.0 s answered in 2.0 s with 0 segment(s)"),
+            journal("14:10:00.000000", "pom.listening.transcription_pipeline", "transcription pipeline: listening begins at stream 590.0 s"),
+            journal("14:10:12.000000", "pom.listening.transcription_pipeline", "whisper: a round to stream 600.0 s answered in 2.0 s with 0 segment(s)"),
         ]
         assert read_all(script, lines).behind_seconds == [pytest.approx(2.0)]
+
+    def test_a_journal_from_before_the_rename_still_begins_the_room(self, script):
+        lines = [journal("14:00:00.000000", "pom.listening.eavesdropper", "eavesdropper: listening begins at stream 0.0 s")] + ONE_TURN[1:2]
+        assert read_all(script, lines).behind_seconds == [pytest.approx(0.5)]
 
     def test_a_hinge_before_any_room_began_has_no_said_time(self, script):
         reporter = read_all(script, ONE_TURN[3:])
         assert reporter.turns[0].said is None and "?" in reporter.report()
 
     def test_the_room_tone_pass_counts_as_a_whisper_request(self, script):
-        lines = ONE_TURN[:1] + [journal("14:00:20.000000", "pom.listening.eavesdropper",
+        lines = ONE_TURN[:1] + [journal("14:00:20.000000", "pom.listening.transcription_pipeline",
                                         "whisper: the room-tone pass at stream 15.0 s answered in 2.5 s")]
         assert read_all(script, lines).whisper_seconds == [2.5]
 

@@ -34,7 +34,7 @@ from pom.config import Config
 from pom.keyboard import TypedLineScorer
 from pom.library import Bibliomancer, Catalog, Circulation
 from pom.modelcomms import ModelComms
-from pom.listening import CaptureCardFinder, Eavesdropper, MacMicDeck, MicDeck, TakeCutter, WavDeck, WhisperModelClient
+from pom.listening import CaptureCardFinder, TranscriptionPipeline, MacMicDeck, MicDeck, TakeCutter, WavDeck, WhisperModelClient
 from pom.monitor import ChartNotebook, MonitorSite, MonitorStatus, ServicePoller, StatusBoard, TurnHistory, silence_shape
 from pom.vocabulary import MonitorLight
 from pom.printing import ConsoleTerminal, PortentFormatter, TerminalPort, TerminalPortFinder
@@ -248,14 +248,14 @@ class PrinterBuilder:
         return MicDeck(device, listening=listening, heard=self.sound_arrived, bookkeeper=self.bookkeeper)
 
     def make_room(self):
-        """A fresh room (deck, Eavesdropper and hinge finder), the Conductor's `room_factory`: returns (hinge finder, ears).
+        """A fresh room (deck, TranscriptionPipeline and hinge finder), the Conductor's `room_factory`: returns (hinge finder, ears).
 
         Each room (the first, or one built again after the last failed) begins where the stream clock stands and the clock then follows it, so stream
         time keeps matching real time. Starting again at 0 would leave the BarKeeper, which never lets time run backwards, holding still until the new
         clock caught up.
         """
         listening = self.config.listening
-        ears = Eavesdropper(self.make_deck(), self.whisper, listening, start_seconds=self.timekeeper.now(), wall=time.monotonic, bookkeeper=self.bookkeeper,
+        ears = TranscriptionPipeline(self.make_deck(), self.whisper, listening, start_seconds=self.timekeeper.now(), wall=time.monotonic, bookkeeper=self.bookkeeper,
                             stream_now=self.timekeeper.now)
         self.timekeeper.follow(ears)
         return HingeFinder(ears, self.take_cutter, self.scorer, self.bar_keeper, listening, bookkeeper=self.bookkeeper,

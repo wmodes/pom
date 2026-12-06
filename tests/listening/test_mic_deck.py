@@ -158,7 +158,7 @@ class TestTheFrames:
         assert collect(deck) == [] and bool(logged.of(deck).criticals())
 
 
-class TestWhenTheEavesdropperFallsBehind:
+class TestWhenTheTranscriptionPipelineFallsBehind:
     def test_the_oldest_frames_are_dropped_and_the_newest_kept_in_order(self, tmp_path):
         deck = MicDeck(listening=ListeningSettings(buffer_seconds=0.3), arecord=fake_arecord(tmp_path, "emit(*range(1, 201))"))      # room for 10 frames
         wait_for_the_reader(deck)
@@ -176,7 +176,7 @@ class TestWhenTheEavesdropperFallsBehind:
         for n in range(4):
             deck._put(frame_of(n))                                      # the first stretch: two frames are dropped
         assert len([w for w in logged.of(deck).warnings() if "dropping" in w]) == 1
-        deck._queue.get_nowait()                                         # the eavesdropper catches up a little
+        deck._queue.get_nowait()                                         # the transcription pipeline catches up a little
         deck._put(frame_of(10))                                         # room for it: the stretch is over
         for n in range(11, 14):
             deck._put(frame_of(n))                                      # the second stretch
@@ -193,20 +193,20 @@ class TestClosing:
     def test_closing_ends_a_wait_for_sound(self, tmp_path):
         deck = MicDeck(listening=LISTENING, arecord=fake_arecord(tmp_path, "emit(1)\ntime.sleep(60)"))
         got = []
-        eavesdropper = threading.Thread(target=lambda: got.extend(collect(deck)))
-        eavesdropper.start()
+        reader = threading.Thread(target=lambda: got.extend(collect(deck)))
+        reader.start()
         time.sleep(0.3)
         deck.close()
-        eavesdropper.join(5)
-        assert not eavesdropper.is_alive() and [value_of(f) for f in got] == [1]
+        reader.join(5)
+        assert not reader.is_alive() and [value_of(f) for f in got] == [1]
 
     def test_closing_on_purpose_is_not_a_fault(self, tmp_path, logged):
         deck = MicDeck(listening=LISTENING, arecord=fake_arecord(tmp_path, "emit(1)\ntime.sleep(60)"))
-        eavesdropper = threading.Thread(target=lambda: collect(deck))
-        eavesdropper.start()
+        reader = threading.Thread(target=lambda: collect(deck))
+        reader.start()
         time.sleep(0.3)
         deck.close()
-        eavesdropper.join(5)
+        reader.join(5)
         assert logged.of(deck).ok()
 
     def test_closing_twice_is_fine(self, tmp_path):
@@ -261,7 +261,7 @@ class TestStrictMode:
         with pytest.raises(MicDeckError, match="stopped sending"):
             collect(deck)
 
-    def test_in_strict_mode_dropping_does_not_hang_the_eavesdropper(self, tmp_path):
+    def test_in_strict_mode_dropping_does_not_hang_the_transcription_pipeline(self, tmp_path):
         deck = MicDeck(strict=True, listening=ListeningSettings(buffer_seconds=0.3), arecord=fake_arecord(tmp_path, "emit(*range(1, 201))"))
         wait_for_the_reader(deck)
         with pytest.raises(MicDeckError):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Play with the whole listening side: the microphone (or a recording) through the Eavesdropper, the ClipScorer and the BarKeeper.
+"""Play with the whole listening side: the microphone (or a recording) through the TranscriptionPipeline, the ClipScorer and the BarKeeper.
 
-It is the real HingeFinder (the Eavesdropper, the TakeCutter, the ClipScorer and the BarKeeper joined) and nothing
+It is the real HingeFinder (the TranscriptionPipeline, the TakeCutter, the ClipScorer and the BarKeeper joined) and nothing
 else: every sentence it hears is shown with its score and where the bar stands, and the ones that would qualify as the
 Printer are marked. It needs a whisper-server running (the address is `listening.whisper_url`) and the scorer model's
 llama-server; the settings are all in config/pom.toml.
@@ -65,7 +65,7 @@ def main():
     if not builder.whisper_comms.is_up():
         sys.exit(f"the whisper-server is not answering at {listening.whisper_url}; see the top of this file for how to start it")
     try:
-        finder, _ = builder.make_room()                  # the Printer's own room: the deck, the Eavesdropper and the HingeFinder ("auto" finds the card)
+        finder, _ = builder.make_room()                  # the Printer's own room: the deck, the TranscriptionPipeline and the HingeFinder ("auto" finds the card)
     except NoSoundSource:
         sys.exit("no sound card was found (the log above says what was looked for)")
     scorer, bar_keeper = builder.scorer, builder.bar_keeper

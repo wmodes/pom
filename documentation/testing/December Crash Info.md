@@ -101,6 +101,28 @@ Linux's USB sound driver (kernel 6.12.109+rpt-rpi-2712).
 - `--cache-ram 0` on the oracle's server: `scripts/setup/systemd/pom-oracle.service`, and the Mac's `run_printer_with_servers.py` to match.
 - A test that the flag is there, and that the two files agree.
 
+## After the change (2026-12-15)
+
+The change was installed and the Printer restarted at 10:12. **The hearing came back:** reopening the stream put the sound right, with nothing
+unplugged, and whisper found speech within two minutes.
+
+**The memory no longer climbs by a copy a portent.** Six test portents from made-up hinges, then the Printer's own first one:
+
+| After portent | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 (the Printer's) |
+|---|---|---|---|---|---|---|---|---|
+| Oracle `RssAnon`, MB | 5140 | 5203 | 5203 | 5213 | 5221 | 5222 | 5225 | 5275 |
+
+The first portent's step happens on the Mac too, and only once. The 50 MB at the seventh is not explained. With the copies on, the growth by then would have
+been about 700 MB; it was 135 MB. The check was meant to be 10 portents and was stopped at 6, because it shared the oracle with the Printer and made a real
+portent wait 80 seconds.
+
+**The burn-in.** The crash came at portent 75, so the change is proven on the Pi when the oracle's server has passed **75 portents without a restart** and
+its `RssAnon` is still level. Count portents, not days: every reboot starts the count again. Check 4 gives both numbers.
+
+| Date | Portents since the oracle's server started | Oracle `RssAnon` | Available |
+|---|---|---|---|
+| Dec 15, 10:22 | 7 | 5275 MB | 7145 MB |
+
 ## Still open
 
 - **An interrupted sound stream can still deafen the Printer without a word in the log.** The change removes December's cause of the
@@ -145,8 +167,9 @@ the one that is being read correctly.** In a healthy Printer that is "as it stan
 
 | Reading | As it stands | One byte later |
 |---|---|---|
-| **Faulty** (Dec 15, 10:30, before the restart) | -4.7 dBFS, alike 0.273 | -36.5 dBFS, alike 0.993 |
-| **Healthy** | to be measured after the restart | |
+| **Faulty** (Dec 15, about 10:10, before the restart) | -4.7 dBFS, alike 0.273 | -36.5 dBFS, alike 0.993 |
+| **Healthy** (Dec 15, 10:13, after restarting `pom`) | -36.9 dBFS, alike 0.993 | -4.8 dBFS, alike 0.325 |
+| **Healthy** (Dec 15, 10:17) | -41.0 dBFS, alike 0.994 | -4.8 dBFS, alike 0.493 |
 
 **Check 3: did the Pi run out of memory?**
 
@@ -160,7 +183,7 @@ journalctl -k -o short-iso | grep -iE "oom-killer|Out of memory"
 for p in $(pgrep -x llama-server); do grep -oE "Qwen[^/]*gguf" -a /proc/$p/cmdline; grep -E "VmRSS|RssAnon" /proc/$p/status; done
 free -m                                                             # "available" is the number that matters
 sar -r -f /var/log/sysstat/sa$(date +%d)                            # today, every 10 minutes (kbavail, kbcommit)
-journalctl -u pom-oracle | grep -c launch_slot_                     # portents asked for, in the whole journal
+journalctl -u pom-oracle _PID=$(systemctl show pom-oracle -p MainPID --value) | grep -c launch_slot_     # portents since it last started
 ```
 
 ## Memory, for comparison
@@ -169,7 +192,8 @@ journalctl -u pom-oracle | grep -c launch_slot_                     # portents a
 |---|---|---|
 | Oracle's server just restarted, no portents yet (Dec 15, copies still on) | 5140 MB | 7267 MB |
 | At the crash, after 74 portents | 12.8 GB | about 116 MB at the last sample before it |
-| With the copies off | to be measured after the restart | |
+| Copies off, no portents yet (Dec 15, 10:13) | 5140 MB | 7271 MB |
+| Copies off, after 7 portents (Dec 15, 10:22) | 5275 MB | 7145 MB |
 
 Committed memory (`sar -r`, kbcommit) at the first and last sample of each day, in MB. Portents are the turns that took the floor:
 

@@ -33,7 +33,8 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 from pom.defaults import (SECTIONS, BootSlipSettings, ChartSettings, ConductorSettings, DisplaySettings, ListeningSettings, ModelCommsSettings,
-                          MonitorSettings, OracleSettings, PrintingSettings, ProjectSettings, QualifyingSettings, ScorerSettings, TerminalSettings)
+                          MonitorSettings, OracleSettings, PrintingSettings, ProjectSettings, QualifyingSettings, ScorerSettings, TerminalSettings,
+                          VitalsSettings)
 from pom.setting_rules import SettingCorrected, SettingRejected, rule_of
 
 DEFAULT_PATH = Path("config") / "pom.toml"
@@ -85,7 +86,7 @@ class Config:
     Attributes:
         project: The top-level keys, as a ProjectSettings. `strict`, `debug`, `log_level`, `local_logs` and the four `logmute_` settings
             are also read straight from the Config.
-        modelcomms, scorer, oracle, qualifying, listening, monitor, display, printing, terminal, conductor, boot_slip, chart: Each
+        modelcomms, scorer, oracle, qualifying, listening, monitor, display, printing, terminal, conductor, boot_slip, chart, vitals: Each
             `[section]`, as its settings class from defaults.py.
         problems: What reading had to correct (a bad file, an unknown key, a value that broke its rule).
     """
@@ -96,7 +97,8 @@ class Config:
                  monitor: Optional[MonitorSettings] = None, display: Optional[DisplaySettings] = None,
                  printing: Optional[PrintingSettings] = None, terminal: Optional[TerminalSettings] = None,
                  conductor: Optional[ConductorSettings] = None, boot_slip: Optional[BootSlipSettings] = None,
-                 chart: Optional[ChartSettings] = None, modelcomms: Optional[ModelCommsSettings] = None):
+                 chart: Optional[ChartSettings] = None, modelcomms: Optional[ModelCommsSettings] = None,
+                 vitals: Optional[VitalsSettings] = None):
         """Use `Config.load`; this holds already-read settings (anything not given is all defaults)."""
         self.project = project if project is not None else ProjectSettings()
         self.problems = problems if problems is not None else ConfigProblems()
@@ -112,6 +114,7 @@ class Config:
         self.conductor = conductor if conductor is not None else ConductorSettings()
         self.boot_slip = boot_slip if boot_slip is not None else BootSlipSettings()
         self.chart = chart if chart is not None else ChartSettings()
+        self.vitals = vitals if vitals is not None else VitalsSettings()
 
     @property
     def strict(self) -> bool:

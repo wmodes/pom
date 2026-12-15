@@ -1,0 +1,17 @@
+# Takes the Pi's vitals once (memory, the oracle's count, the microphone's stream) and adds them to the record. Started by pom-vitals.timer, not at boot.
+# Linked into /etc/systemd/system by scripts/setup/install-services.sh.
+#
+# It is apart from the Printer on purpose: nothing here wants, requires or comes after the Printer or a model server, so it records the same when
+# they are stuck or stopped, and a failure here touches none of them. Nice and the idle disk class keep it out of the Printer's way.
+# What it keeps, where and for how long is [vitals] in config/pom.toml. The log is journald's: `journalctl -u pom-vitals`.
+[Unit]
+Description=Printer of Mysteries: takes the Pi's vitals once
+
+[Service]
+Type=oneshot
+User=pi
+WorkingDirectory=/home/pi/pom
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=5min
+ExecStart=/home/pi/envs/pom/bin/python -B /home/pi/pom/scripts/setup/take_vitals.py

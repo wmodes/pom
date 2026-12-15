@@ -509,6 +509,11 @@ The machine, its settings, how it keeps going, and how it is watched.
 - **password on localhost**: Whether a request from the Printer's own machine (the kiosk) needs the monitoring page's password too. With
   `password_on_localhost = false` the Printer's own screen gets in without one, because it has no keyboard to type it on; everyone else on the network still
   needs it, and so does anything that arrives through a proxy on the Printer. Example: `password_on_localhost`, `MonitorSite._from_this_machine()`
+- **vitals**: A few numbers about the Pi's health taken every 10 minutes, apart from the Printer, and kept for a year: the memory left, the memory each program uses,
+  the portents since the oracle's server started, and when the microphone's stream began. Never anything said. One set is a *reading*; a table of them by day is
+  the *trend*. (Not the same as a **light**, which says only how a part is now.) Example: `VitalsReading`, `[vitals]`, `report_vitals.py`
+- **mic restart**: In the vitals, the microphone's stream beginning again with the same `arecord` still reading it: an interruption the Printer did not make and does
+  not know of. Example: `mic_interrupted_since()`
 - **intervals note**: The one left-justified line under the chart, "Intervals at approximately 5 min" (the `gridline_every_minutes`), which says what the
   faint vertical lines are; approximately, because silences are drawn short. It replaced the "-30 min", "-20 min" and "-10 min" labels. Example: `gridline_every_minutes`
 

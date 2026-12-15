@@ -756,3 +756,26 @@ address_grace_seconds = 15
 # How often, in seconds, to ask whether the terminal is online, and whether the floor is free (a portent may be printing).
 # 0 or more.
 retry_seconds = 5
+
+
+# ================================================
+# VITALS: a small record of the Pi's health, kept so a trend can be seen
+# ================================================
+
+# Every 10 minutes pom-vitals.timer takes one line of numbers: the memory the Pi has left, the memory the oracle, the scorer, whisper and the Printer each
+# use, the portents asked for since the oracle's server started, and when the microphone's stream began. It runs apart from the Printer, so it goes
+# on when the Printer is stuck or deaf. Nothing that was said is in it. How often is set in scripts/setup/systemd/pom-vitals.timer, since systemd keeps
+# the time. To see the trend, a row a day: scripts/dev/monitor/report_vitals.py
+[vitals]
+
+# Where the record is kept, one file a month (2026-12.csv). A path that does not start with / is inside the project's folder. If it is changed, the
+# files already there stay behind and the record begins again in the new place.
+folder = "data/vitals"
+
+# How many days a reading is kept, a whole number of at least 1. A month's file is deleted once every day in it is older than this, so up to a month more is
+# on disk. More shows a longer trend; a year is a few MB.
+keep_days = 365
+
+# How many seconds to wait for systemd or the log to answer, above 0. If one does not, that number is left blank in the line. Longer gives a struggling Pi
+# more time; shorter gives up sooner.
+command_timeout_seconds = 30

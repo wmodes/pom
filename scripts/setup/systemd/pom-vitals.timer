@@ -1,0 +1,12 @@
+# How often the Pi's vitals are taken. Linked into /etc/systemd/system by scripts/setup/install-services.sh.
+#
+# OnCalendar=*:05/10 is every 10 minutes, at 5, 15, 25 ... past the hour, between sysstat's own samples (0, 10, 20 ...). More often draws a finer trend and
+# makes the record bigger; less often misses a quick change. After editing it, run install-services.sh again.
+[Unit]
+Description=Printer of Mysteries: takes the Pi's vitals every 10 minutes
+
+[Timer]
+OnCalendar=*:05/10
+
+[Install]
+WantedBy=timers.target

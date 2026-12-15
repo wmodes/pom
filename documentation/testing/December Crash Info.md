@@ -20,7 +20,7 @@ Do not restart anything first. A restart clears the fault, and the evidence with
 1. **Is the Printer deaf?** Run check 1 below. Rounds that always answer in 0.1 s "with 0 segment(s)" while people are talking mean it is.
 2. **Is the sound one byte out of place?** Run check 2. Compare it with the two reference readings there.
 3. **Did the Pi run out of memory?** Run check 3. No lines means it did not, and this is a different cause from December's.
-4. **Is the oracle's server growing?** Run check 4 and compare it with "Memory, for comparison".
+4. **Is the oracle's server growing, and did the microphone's stream restart?** Run `scripts/dev/monitor/report_vitals.py` on pom1 for the trend by day. Run check 4 and compare it with "Memory, for comparison".
 5. Write down the results here, with the date, and only then restart: `sudo systemctl restart pom`.
 
 ## What happened, minute by minute (2026-12-13, EST)
@@ -122,6 +122,15 @@ its `RssAnon` is still level. Count portents, not days: every reboot starts the 
 | Date | Portents since the oracle's server started | Oracle `RssAnon` | Available |
 |---|---|---|---|
 | Dec 15, 10:22 | 7 | 5275 MB | 7145 MB |
+
+**Following it.** From 2026-12-15 the Pi keeps this record by itself, a line every 10 minutes (the *vitals*). This prints a row a day, with the portents, the
+oracle's memory, the memory left and any microphone restarts, so the burn-in needs no more rows added above:
+
+```sh
+ssh pi@pom1.local pom/scripts/dev/monitor/report_vitals.py
+```
+
+Its "Oracle MB" is `RssAnon` plus anything swapped out, so it can read a little higher than the `RssAnon` numbers here.
 
 ## Still open
 

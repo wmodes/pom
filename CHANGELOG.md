@@ -17,6 +17,15 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **The vitals: a record of the Pi's health, so a trend can be seen** (2026-12-15, Wes). Every 10 minutes a timer of its own (`pom-vitals.timer`, apart from the
+  Printer) adds one line of numbers to `data/vitals/2026-12.csv`: the memory left, the working memory of the oracle, the scorer, whisper and the
+  Printer, the portents since the oracle's server started, and when the microphone's stream began. `scripts/dev/monitor/report_vitals.py` prints a row
+  a day: portents, the oracle's most memory, the least memory left, and the times the microphone's stream restarted behind the Printer's back, which is
+  how the December deafness began. Kept for a year: new `[vitals]` settings `folder`, `keep_days` and `command_timeout_seconds`. New `pom.vitals`
+  (`VitalsTaker`, `VitalsKeeper`, `VitalsTrend`, `VitalsReading`) and `scripts/setup/take_vitals.py`; `install-services.sh` links the timer. It records
+  and does not warn. The portents are a running total, because the journal forgets its oldest lines after about 12 days. Mutation checks: 52 mutants, 4
+  survived; three got a test, and the fourth was a step that did nothing, now removed.
+- **sysstat keeps 28 days instead of 7** (2026-12-15, Wes), uncompressed so `sar` can read them all; about 20 MB (`setup-sysstat.sh`).
 - **`documentation/testing/December Crash Info.md`** (2026-12-15, Wes): the crash minute by minute, the evidence and how sure each part is, checks to
   run if it happens again, and reference numbers. It also records what the crash did to the hearing: the microphone's stream was interrupted and
   came back one byte out of place, so the Printer heard only noise for almost two days and logged nothing. That weakness is still open

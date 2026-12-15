@@ -314,8 +314,8 @@ their weights live in the file cache, and if something else needs memory the ker
 which then holds up everything else that touches the card. Nothing was recording memory or disk activity, so that could not be checked.
 
 **What.** `scripts/setup/setup-sysstat.sh` installs sysstat from apt, turns its collection on (`ENABLED="true"` in
-`/etc/default/sysstat`) and enables the `sysstat` service, whose timer takes a sample every 10 minutes (the package's own interval and
-history, unchanged). The record is in `/var/log/sysstat/`, one file per day of the month.
+`/etc/default/sysstat`) and enables the `sysstat` service, whose timer takes a sample every 10 minutes (the package's own interval,
+unchanged) and keeps 28 days (the package's own is 7; changed 2026-12-15). The record is in `/var/log/sysstat/`, one file per day of the month.
 
 **Reading it** after a slowdown, around the time it began:
 
@@ -331,6 +331,24 @@ sar -r -f /var/log/sysstat/sa02    # another day: sa plus the day of the month
 What to look for: available memory falling over the days before (a leak), then major faults and the SD card's wait rising together
 at the slowdown (the models being read back). If that is what it shows, the `mmap` choice (see "Running the Printer as a service") is
 what to revisit; until then it stays as it is.
+
+**The December crash** (2026-12-13) showed the fall in memory this was set up to catch: the oracle's server saved a copy of nearly every prompt until the
+Pi ran out ([December Crash Info](testing/December%20Crash%20Info.md)). The 2026-12-02 slowdown, also after days of running, fits the same cause, but
+nothing was recorded then to show it.
+
+## The vitals (installed 2026-12-15)
+
+sysstat records the Pi as a whole; the vitals record each program. `pom-vitals.timer` runs `scripts/setup/take_vitals.py` every 10 minutes, apart from the Printer,
+and it adds a line to `data/vitals/`, one CSV file a month, kept for a year (`[vitals]` in `config/pom.toml`). Linked and started by `install-services.sh`.
+
+```bash
+pom/scripts/dev/monitor/report_vitals.py --days 14     # the trend, a row a day
+tail -5 pom/data/vitals/2026-12.csv                    # the latest lines
+systemctl list-timers pom-vitals.timer                 # when it last ran and will next
+journalctl -u pom-vitals                               # what it could not read
+```
+
+It only records: nobody is told when a number goes wrong.
 
 ## Fan check
 

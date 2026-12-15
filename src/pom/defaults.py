@@ -511,7 +511,21 @@ class ChartSettings:
     break_gap_width: float = setting(64.0, above_zero())
 
 
+@dataclass(frozen=True)
+class VitalsSettings:
+    """The `[vitals]` section: the record of the Pi's memory, the oracle's count and the microphone's stream (pom.vitals).
+
+    Attributes:
+        folder: Where the record is kept, one file a month; a path that is not absolute is inside the project's folder.
+        keep_days: How many days a reading is kept, a whole number of at least 1. A month's file goes when all of it is older.
+        command_timeout_seconds: How long to wait for systemd or the journal to answer, above 0.
+    """
+    folder: str = setting("data/vitals", nonblank_text())
+    keep_days: int = setting(365, count())
+    command_timeout_seconds: float = setting(30.0, above_zero())
+
+
 # Each [section] of pom.toml and the class that holds it, by its name in the file (which is also its name on Config: config.conductor).
 SECTIONS = {"modelcomms": ModelCommsSettings, "scorer": ScorerSettings,"oracle": OracleSettings, "qualifying": QualifyingSettings, "listening": ListeningSettings,
             "monitor": MonitorSettings, "display": DisplaySettings, "printing": PrintingSettings, "terminal": TerminalSettings,
-            "conductor": ConductorSettings, "boot_slip": BootSlipSettings, "chart": ChartSettings}
+            "conductor": ConductorSettings, "boot_slip": BootSlipSettings, "chart": ChartSettings, "vitals": VitalsSettings}

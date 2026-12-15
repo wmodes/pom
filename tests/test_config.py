@@ -1647,3 +1647,34 @@ def test_a_server_address_that_is_not_a_web_address_is_the_default_with_a_warnin
 def test_an_http_or_https_address_is_read(tmp_path, good):
     config = Config.load(write(tmp_path, f'[listening]\nwhisper_url = "{good}"\n'), environ={})
     assert config.listening.whisper_url == good and config.problems.ok
+
+
+# --- The [vitals] section -------------------------------------------------------------------
+
+
+def test_the_vitals_defaults_keep_a_year():
+    from pom.defaults import VitalsSettings
+    config = Config.load(None, environ={})
+    assert config.vitals == VitalsSettings("data/vitals", 365, 30.0) and config.problems.ok
+
+
+def test_all_the_vitals_values_are_read_from_the_section(tmp_path):
+    from pom.defaults import VitalsSettings
+    config = Config.load(write(tmp_path, '[vitals]\nfolder = "/var/vitals"\nkeep_days = 30\ncommand_timeout_seconds = 2.5\n'), environ={})
+    assert config.vitals == VitalsSettings("/var/vitals", 30, 2.5)
+
+
+@pytest.mark.parametrize("key, value", [("folder", '""'), ("folder", "3"), ("keep_days", "0"), ("keep_days", "1.5"), ("keep_days", '"a year"'),
+                                        ("command_timeout_seconds", "0"), ("command_timeout_seconds", "true")])
+def test_a_bad_vitals_value_means_the_default_with_a_warning(tmp_path, key, value):
+    from pom.defaults import VitalsSettings
+    config = Config.load(write(tmp_path, f"[vitals]\n{key} = {value}\n"), environ={})
+    assert config.vitals == VitalsSettings()
+    assert any(f"vitals.{key} must be" in warning for warning in config.problems.warnings)
+
+
+def test_the_shipped_config_sets_every_vitals_setting():
+    import tomllib
+    from pom.defaults import VitalsSettings
+    shipped = tomllib.loads((Path(__file__).resolve().parents[1] / "config" / "pom.toml").read_text(encoding="utf-8"))["vitals"]
+    assert VitalsSettings(**shipped) == VitalsSettings()

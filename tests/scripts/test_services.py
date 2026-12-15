@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SETUP = ROOT / "scripts" / "setup"
 UNITS = ["pom-whisper", "pom-scorer", "pom-oracle", "pom", "pom-display"]
 SERVERS = ["pom-whisper", "pom-scorer", "pom-oracle"]
+TIMED = ["pom-vitals"]                       # run by a timer of the same name, so they neither start at boot nor restart themselves
 BOOLEAN_FLAGS = {"--jinja", "--vad"}
 
 
@@ -198,7 +199,10 @@ class TestTheScripts:
     def test_the_install_script_links_exactly_the_units_in_the_folder(self):
         text = (SETUP / "install-services.sh").read_text(encoding="utf-8")
         listed = re.search(r'^UNITS="([^"]*)"', text, re.MULTILINE).group(1).split()
-        assert sorted(listed) == sorted(UNITS) == sorted(p.stem for p in (SETUP / "systemd").glob("*.service"))
+        timed = re.search(r'^TIMED="([^"]*)"', text, re.MULTILINE).group(1).split()
+        assert sorted(listed) == sorted(UNITS)
+        assert timed == TIMED == sorted(p.stem for p in (SETUP / "systemd").glob("*.timer"))
+        assert sorted(UNITS + TIMED) == sorted(p.stem for p in (SETUP / "systemd").glob("*.service"))
 
     def test_it_links_not_copies_and_reloads_and_restarts_only_what_changed(self):
         text = (SETUP / "install-services.sh").read_text(encoding="utf-8")
@@ -347,6 +351,45 @@ class TestTheDisplayUnit:
 
     def test_it_reads_the_same_source_path_as_the_printer(self):
         assert "PYTHONPATH=/home/pi/pom/src" in self.unit()["Service"]["Environment"]
+
+
+class TestTheVitalsTimer:
+    """The vitals are taken apart from the Printer, so a stuck Printer is still recorded and a stuck recorder never troubles the Printer."""
+
+    def test_it_takes_one_reading_as_pi_from_the_checkout_and_ends(self):
+        service = read_unit("pom-vitals")["Service"]
+        assert service["Type"] == ["oneshot"] and service["User"] == ["pi"] and service["WorkingDirectory"] == ["/home/pi/pom"]
+        assert "Restart" not in service and "TimeoutStartSec" in service
+        tokens = exec_tokens("pom-vitals")
+        assert tokens[0] == "/home/pi/envs/pom/bin/python" and tokens[-1] == "/home/pi/pom/scripts/setup/take_vitals.py"
+        assert os.access(SETUP / "take_vitals.py", os.X_OK)
+
+    def test_neither_it_nor_any_other_unit_depends_on_the_other(self):
+        unit = read_unit("pom-vitals")["Unit"]
+        assert not ({"After", "Wants", "Requires", "BindsTo", "PartOf", "Requisite"} & set(unit))
+        for name in UNITS:
+            assert "pom-vitals" not in (SETUP / "systemd" / f"{name}.service").read_text(encoding="utf-8")
+
+    def test_the_timer_starts_with_the_machine_and_the_service_does_not(self):
+        assert "Install" not in read_unit("pom-vitals")
+        timer = (SETUP / "systemd" / "pom-vitals.timer").read_text(encoding="utf-8")
+        assert re.search(r"^OnCalendar=\*:05/10$", timer, re.MULTILINE) and re.search(r"^WantedBy=timers.target$", timer, re.MULTILINE)
+
+    def test_the_install_script_links_both_and_starts_the_timer_after_the_reload(self):
+        text = (SETUP / "install-services.sh").read_text(encoding="utf-8")
+        assert 'link "$ROOT/scripts/setup/systemd/$unit.service" "$ROOT/scripts/setup/systemd/$unit.timer"' in text
+        assert text.index('/$unit.timer"') < text.index("systemctl daemon-reload") < text.index('enable "$unit.timer"') < text.index('restart "$unit.timer"')
+
+    def test_it_asks_about_units_that_exist(self):
+        from pom.vitals import vitals_taker
+        assert {vitals_taker.ORACLE, vitals_taker.SCORER, vitals_taker.WHISPER, vitals_taker.PRINTER} <= set(UNITS)
+
+
+class TestTheSysstatRecord:
+    def test_four_weeks_are_kept_uncompressed(self):
+        text = (SETUP / "setup-sysstat.sh").read_text(encoding="utf-8")
+        assert re.search(r"^KEEP_DAYS=28$", text, re.MULTILINE)
+        assert "s/^HISTORY=.*/HISTORY=$KEEP_DAYS/" in text and "s/^COMPRESSAFTER=.*/COMPRESSAFTER=$KEEP_DAYS/" in text
 
 
 class TestTheHotplugRule:

@@ -26,7 +26,8 @@ MODULES = ["pom/library/circulation.py", "pom/library/catalog.py",
            "pom/monitor/turn_history.py", "pom/monitor/monitor_site.py",
            "pom/qualifying/decaying_quantile_bar.py", "pom/qualifying/percentile_bar.py",
            "pom/qualifying/moving_average_bar.py", "pom/qualifying/interactive_mode_switch.py",
-           "pom/monitor/chart_notebook.py", "pom/printing/terminal_port.py"]
+           "pom/monitor/chart_notebook.py", "pom/printing/terminal_port.py",
+           "pom/vitals/vitals_taker.py", "pom/vitals/vitals_keeper.py"]
 DEBUG_LINE = re.compile(r"^DEBUG\s*=\s*(.*?)\s*(#.*)?$", re.MULTILINE)
 
 

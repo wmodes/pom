@@ -13,6 +13,7 @@ set -eu
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 UNITS="pom-whisper pom-scorer pom-oracle pom pom-display"
+TIMED="pom-vitals"                         # run by a timer of the same name, not at boot
 DROPIN_SOURCE="$ROOT/scripts/setup/journald/90-pom.conf"
 DROPIN="/etc/systemd/journald.conf.d/90-pom.conf"
 WIFI_SOURCE="$ROOT/scripts/setup/networkmanager/90-pom-wifi.conf"
@@ -42,6 +43,10 @@ for unit in $UNITS; do
     sudo systemctl link "$ROOT/scripts/setup/systemd/$unit.service" > /dev/null
 done
 
+for unit in $TIMED; do
+    sudo systemctl link "$ROOT/scripts/setup/systemd/$unit.service" "$ROOT/scripts/setup/systemd/$unit.timer" > /dev/null
+done
+
 # Persistent, size-capped logs: journald's own setting, linked like the units.
 sudo mkdir -p /etc/systemd/journald.conf.d
 sudo ln -sfn "$DROPIN_SOURCE" "$DROPIN"
@@ -69,6 +74,12 @@ fi
 sudo systemctl daemon-reload
 for unit in $UNITS; do
     sudo systemctl enable "$unit.service" > /dev/null 2>&1
+done
+
+# A timer is restarted every time: that only sets when it next fires, and it is how a changed schedule takes hold.
+for unit in $TIMED; do
+    sudo systemctl enable "$unit.timer" > /dev/null 2>&1
+    sudo systemctl restart "$unit.timer"
 done
 
 for unit in $changed; do

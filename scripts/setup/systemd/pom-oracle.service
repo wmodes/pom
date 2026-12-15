@@ -1,13 +1,16 @@
 # The oracle's llama-server (Qwen3.5-9B): writes the portents. Linked into /etc/systemd/system by scripts/setup/install-services.sh.
 # -lm mmap and -lzm off keep the model loaded and fully resident, and not pinned (see the note in pom-scorer.service); loading it from the SD card takes about a minute at boot.
 # The port is [oracle] url; -np 1 and -t 4 are what the Pi was benchmarked with (one portent at a time).
+# --cache-ram 0 stops llama-server keeping a copy of each prompt it replaces (its default is up to 8192 MB of them). The oracle never reuses one, and at
+# about 110 MB a portent they used up the Pi's memory on 2026-12-13 (documentation/testing/December Crash Info.md). It does not unload the model or touch
+# the context. A number above 0 is the most MB of copies to keep; the memory they take is memory the other models cannot have.
 [Unit]
 Description=Printer of Mysteries: the oracle's llama-server (Qwen3.5-9B)
 
 [Service]
 User=pi
 WorkingDirectory=/home/pi/pom
-ExecStart=/home/pi/pom/data/tools/llama.cpp/build/bin/llama-server -m /home/pi/pom/data/models/Qwen3.5-9B-Q4_K_M.gguf --host 127.0.0.1 --port 8099 --ctx-size 4096 -np 1 --jinja -t 4 -lm mmap -lzm off
+ExecStart=/home/pi/pom/data/tools/llama.cpp/build/bin/llama-server -m /home/pi/pom/data/models/Qwen3.5-9B-Q4_K_M.gguf --host 127.0.0.1 --port 8099 --ctx-size 4096 -np 1 --jinja -t 4 -lm mmap -lzm off --cache-ram 0
 Restart=always
 RestartSec=3
 

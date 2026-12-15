@@ -425,6 +425,10 @@ item 15, and 01 to 03 are records now.
 
     The join waits are item 6's and the score range is item 9's. `tests/test_setting_guards.py` points here for the `DEFAULT_` names
     among these.
+  - [ ] **14.15 An interrupted microphone stream can leave the Printer deaf, with nothing in the log** (2026-12-13, found live on pom1). The
+    stream restarted while the Pi was out of memory and came back one byte out of place, so every sample was noise. `arecord` kept running, so
+    the mic light stayed up. What used up the memory is fixed (`--cache-ram 0`); another interruption could still do this. Why the stream
+    comes back one byte out is not known. The evidence and the checks are in `documentation/testing/December Crash Info.md`.
 
 - [ ] **15. Suggested drops from Audits 01 to 03 (Wes's call)** (gathered 2026-12-05 for item 12). Each was open there and is marked
   "→ 04.15" there. Claude's reading of each: it cannot leave the Printer deaf, silent, stuck or wrong, so it can be dropped. Wes ticks

@@ -46,6 +46,8 @@ the Office of Ordinary Hauntings site (officeofordinaryhauntings.net, case study
   `run_printer_with_servers.py` (starts the three servers, runs `python -m pom` with your options, and stops what it started).
 - **The Conductor and the entry point are built** (2026-11-02): `python -m pom` runs the whole Printer (see the design doc, "Conducting: running a turn"),
   burn-tested on the Mac with real servers.
+- **The December crash** (2026-12-13, fixed 2026-12-15): the oracle's server used up the Pi's memory and the microphone's stream came back as noise. Read `testing/December Crash Info.md`
+  first if the Printer goes deaf or a server is killed; do not restart before running its checks.
 - **The Printer runs as services on the Pi** (2026-11-03): `scripts/setup/systemd/` linked into place by `install-services.sh`, persistent journal, models loaded with mmap and not pinned
   (about 7 GB left free), crash recovery tried. A reboot test passed (all four services up by themselves, mic gain still 24). It has listened to a live room through the
   microphone and written portents, with no typewriter attached. Wi-Fi power saving is off (a NetworkManager drop-in linked by `install-services.sh`; it was already off, so this is insurance).

@@ -82,7 +82,7 @@ def build_servers(config: Config) -> list:
                 "--ctx-size", "4096", "-np", "2", "--jinja"], comms(config.scorer.url)),
         Server("oracle", port_of(config.oracle.url),
                ["llama-server", "-hf", ORACLE_MODEL, "--host", "127.0.0.1", "--port", str(port_of(config.oracle.url)),
-                "--ctx-size", "4096", "-np", "1", "-ngl", "99", "--jinja"], comms(config.oracle.url)),
+                "--ctx-size", "4096", "-np", "1", "-ngl", "99", "--jinja", "--cache-ram", "0"], comms(config.oracle.url)),
     ]
 
 

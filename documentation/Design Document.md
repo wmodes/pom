@@ -342,7 +342,7 @@ The 9B is the biggest model in the system and the Pi's memory is much slower tha
 - Cold start: 50 to 78 s for the 9B, once, at boot. A restart with the file in memory takes 13.5 s.
 - The idle neighbours cost about 3 s a portent at most. Nothing throttled; the hottest the Pi got was 73.6 °C.
 - The wait was judged acceptable: the first word after about 20 s, a typical portent finished in 35 to 40 s, then 5 to 20 s of typing.
-- The server reuses none of the prompt between portents even though its start is the same each time. llama.cpp does not reuse a changed prompt for Qwen3.5 (a hybrid model with recurrent layers; `cached_tokens` is 0). Left alone.
+- The server reuses none of the prompt between portents even though its start is the same each time. llama.cpp does not reuse a changed prompt for Qwen3.5 (a hybrid model with recurrent layers; `cached_tokens` is 0). Left alone. Because nothing is reused, the server's saved copies of old prompts are turned off (`--cache-ram 0`): they used up the Pi's memory on 2026-12-13 ([December Crash Info](testing/December%20Crash%20Info.md)).
 
 #### Two oracle tracks (Track B not started)
 

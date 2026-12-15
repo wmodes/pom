@@ -107,6 +107,11 @@ class TestTheServers:
         assert found["-lm"] == "mmap" and found["-lzm"] == "off"
         assert "--mlock" not in found and "LimitMEMLOCK" not in read_unit(name)["Service"]
 
+    def test_the_oracle_keeps_no_copies_of_old_prompts(self):
+        # llama-server saves a replaced prompt in memory, up to 8 GB, unless told not to. The oracle never reuses one, and the copies (about 110 MB
+        # a portent) used up the Pi's memory on 2026-12-13: documentation/testing/December Crash Info.md.
+        assert flags(exec_tokens("pom-oracle"))["--cache-ram"] == "0"
+
     def test_whisper_uses_its_own_voice_detection(self):
         found = flags(exec_tokens("pom-whisper"))
         assert found["--vad"] is True and found["-vm"].endswith("ggml-silero-v6.2.0.bin") and found["-vt"] == "0.5"
@@ -123,10 +128,11 @@ class TestTheServers:
         by_name = {server.name: flags(server.command) for server in bench.build_servers(config)}
         for unit, bench_name in (("pom-whisper", "whisper"), ("pom-scorer", "scorer"), ("pom-oracle", "oracle")):
             mine, theirs = flags(exec_tokens(unit)), by_name[bench_name]
-            for flag in ("--host", "--port", "--ctx-size", "-np", "--jinja", "--vad", "-vt", "-t"):
+            for flag in ("--host", "--port", "--ctx-size", "-np", "--jinja", "--vad", "-vt", "-t", "--cache-ram"):
                 if flag in mine and flag in theirs:
                     assert mine[flag] == theirs[flag], f"{unit} and the bench script disagree on {flag}"
             assert {"--host", "--port"} <= set(mine) & set(theirs)
+            assert ("--cache-ram" in mine) == ("--cache-ram" in theirs), f"only one of {unit} and the bench script sets --cache-ram"
 
 
 class TestTheBenchScriptAsksTheModelsThePrintersWay:

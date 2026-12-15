@@ -7,6 +7,21 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Fixed
+
+- **The oracle's server no longer uses up the Pi's memory** (2026-12-15, Wes). On 2026-12-13 pom1 ran out of memory: llama-server had saved a
+  copy of nearly every prompt it replaced, about 110 MB a portent, and after 74 portents Linux killed it. The oracle never reuses those copies, so
+  they are off: `--cache-ram 0` in `pom-oracle.service`, and in `run_printer_with_servers.py` to match. The model stays loaded and the context is
+  unchanged. On the Mac, 12 portents grew the server by 1129 and 1237 MB with the copies on, and by 9 MB with them off. The scorer's server
+  saves none (0 of 1633 requests), so it is unchanged. Tests: the flag is set, and the unit and the bench script agree.
+
+### Added
+
+- **`documentation/testing/December Crash Info.md`** (2026-12-15, Wes): the crash minute by minute, the evidence and how sure each part is, checks to
+  run if it happens again, and reference numbers. It also records what the crash did to the hearing: the microphone's stream was interrupted and
+  came back one byte out of place, so the Printer heard only noise for almost two days and logged nothing. That weakness is still open
+  (Design Audit 04 item 14.15).
+
 ### Changed
 
 - **The oracle prompt asks it to match the rhythm of end rhymes** (2026-12-06, Wes). In `[oracle] prompt`, Step 2's "Pay special

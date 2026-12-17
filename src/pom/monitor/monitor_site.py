@@ -7,7 +7,8 @@ it and this module only reads.
 
 Design decisions, and why:
   * THE HINGE IS WHAT SOMEONE SAID IN THE ROOM. The page asks for a password (HTTP basic auth, any user name; the password
-    is compared in constant time), the site will not start without one, and `show_attempt_text=False` hides the words of every
+    is compared in constant time), the site will not start without one, unless `require_password` is false: then it asks nobody, and
+    says so in the log when it is built. And `show_attempt_text=False` hides the words of every
     attempt (the hinges, and what was heard in the chart's tooltips) and shows numbers only. Nothing the page shows is stored anywhere but
     memory (the TurnHistory's and the ChartNotebook's). The pages are never
     cached (`Cache-Control: no-store`), so a browser does not keep them.
@@ -292,8 +293,8 @@ class MonitorSite:
 
     Attributes:
         logger: Where this class says what it has to say (a LogRecorder from the Bookkeeper).
-        app: The Flask application, or None if there is no password (the site cannot run).
-        monitor: The `[monitor]` settings it reads: the password, `show_attempt_text`, `poll_seconds`, `hinge_snippet_chars` and `password_on_localhost`.
+        app: The Flask application, or None if a password is required and there is none (the site cannot run).
+        monitor: The `[monitor]` settings it reads: `require_password`, the password, `show_attempt_text`, `poll_seconds`, `hinge_snippet_chars` and `password_on_localhost`.
         chart: The `[chart]` settings that shape the chart and say how many minutes it shows.
     """
 
@@ -304,7 +305,8 @@ class MonitorSite:
                  interactive=None, bookkeeper: Optional[Bookkeeper] = None):
         """Args:
             history: Where the turns are read from.
-            monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one. `show_attempt_text` false hides the
+            monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one while `require_password` is true,
+                and asks nobody while it is false. `show_attempt_text` false hides the
                 words of every attempt everywhere, leaving numbers only. `password_on_localhost` false lets a request from the Printer's own machine in
                 without the password (see `_from_this_machine`).
             chart: The `[chart]` settings that shape the chart.
@@ -331,11 +333,13 @@ class MonitorSite:
         self._server = None
         self._thread: Optional[threading.Thread] = None
         self.app: Optional[Flask] = None
-        if not monitor.password:
+        if monitor.password_missing:
             self.logger.critical("the monitoring site needs a password and none was set (put one under [monitor] in "
                                  "config/pom.local.toml), so it will not start")
             return
         self._password = monitor.password.encode("utf-8")
+        if not monitor.require_password:
+            self.logger.info("the monitoring site asks for no password ([monitor] require_password is false): anyone who can reach it can read it")
         self.app = self._build_app()
 
     # --- Starting and stopping ------------------------------------------------------
@@ -480,8 +484,10 @@ class MonitorSite:
         return address.is_loopback
 
     def _authorized(self) -> bool:
-        """True if the request carries the right password (any user name), compared in constant time, or comes from this machine and
-        `password_on_localhost` is off."""
+        """True if no password is asked for (`require_password` off), or the request carries the right password (any user name), compared in
+        constant time, or comes from this machine and `password_on_localhost` is off."""
+        if not self.monitor.require_password:
+            return True
         if not self.monitor.password_on_localhost and self._from_this_machine():
             return True
         auth = request.authorization

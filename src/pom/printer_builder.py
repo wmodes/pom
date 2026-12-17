@@ -77,7 +77,7 @@ class Printer:
     Attributes:
         conductor: The Conductor that runs everything.
         history: The TurnHistory the monitoring site reads (always made; shown only if the site runs).
-        site: The MonitorSite, or None if it is not enabled or has no password.
+        site: The MonitorSite, or None if it is not enabled, or needs a password it does not have.
         terminal: The TerminalPort or ConsoleTerminal, or None when there is no printer.
         floor: The FloorKeeper.
         parts: The other parts by name (for a test or a testbench to look at).
@@ -388,11 +388,11 @@ class PrinterBuilder:
 
     @cached_property
     def site(self) -> Optional[MonitorSite]:
-        """The monitoring site, or None if it is off or has no password (a warning, not a stop)."""
+        """The monitoring site, or None if it is off or needs a password it does not have (a warning, not a stop)."""
         monitor = self.config.monitor
         if not monitor.enabled:
             return None
-        if not monitor.password:
+        if monitor.password_missing:
             self.logger.warning("the monitoring site is enabled but has no password ([monitor] password in config/pom.local.toml); it will not run")
             return None
         return MonitorSite(self.history, monitor, self.config.chart, clock=time.time, notebook=self.notebook, stream_now=self.timekeeper.now,

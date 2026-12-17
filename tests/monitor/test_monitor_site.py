@@ -115,6 +115,22 @@ class TestThePassword:
         assert site.start("127.0.0.1", 0) is False and site.port is None
         assert len(logged.of(site).criticals()) == 1 and "password" in logged.of(site).criticals()[0]
 
+    def test_with_no_password_required_anyone_gets_every_page_without_one(self, logged):
+        site = MonitorSite(TurnHistory(MONITOR), settings("", require_password=False), CHART)
+        client = site.app.test_client()
+        for path in ("/", "/api/turns"):
+            assert client.get(path, environ_base={"REMOTE_ADDR": "192.168.4.20"}).status_code == 200
+        assert logged.of(site).criticals() == [] and any("asks for no password" in line for line in logged.of(site).infos())
+
+    def test_with_no_password_required_a_password_set_is_not_asked_for_either(self):
+        client = MonitorSite(TurnHistory(MONITOR), settings(require_password=False), CHART).app.test_client()
+        assert client.get("/").status_code == 200 and client.get("/", headers=basic(password="wrong")).status_code == 200
+
+    def test_a_password_is_required_unless_said_otherwise(self):
+        assert MonitorSettings().require_password is True
+        assert MonitorSettings().password_missing and not MonitorSettings(password="x").password_missing
+        assert not MonitorSettings(require_password=False).password_missing
+
     def test_strict_mode_raises_for_a_missing_password(self):
         with pytest.raises(MonitorSiteError, match="password"):
             MonitorSite(TurnHistory(MONITOR), settings(""), CHART, strict=True)

@@ -716,6 +716,10 @@ class TestTheMonitoringSite:
         p = build(tmp_path, '[monitor]\nenabled = true\npassword = "pw"\n')
         assert isinstance(p.site, MonitorSite)
 
+    def test_it_is_built_with_no_password_when_none_is_required(self, tmp_path, logged):
+        p = build(tmp_path, "[monitor]\nenabled = true\nrequire_password = false\n")
+        assert isinstance(p.site, MonitorSite) and not any("no password ([monitor] password" in line for line in logged.messages())
+
     def test_enabled_without_a_password_is_a_warning_and_no_site_not_a_stop(self, tmp_path, logged):
         p = build(tmp_path, "[monitor]\nenabled = true\n")
         assert p.site is None and any("no password" in line for line in logged.messages())

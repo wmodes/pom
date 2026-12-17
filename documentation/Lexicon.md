@@ -457,7 +457,7 @@ The machine, its settings, how it keeps going, and how it is watched.
 
 **Watching**
 
-- **monitoring site**: The password-protected web page of the last hour of turns, with a detail page for each: the hinge, the
+- **monitoring site**: The web page (behind a password while `require_password` is true) of the last hour of turns, with a detail page for each: the hinge, the
   exemplars, the portent, the score and the bar. Open it from another machine on the Printer's network. Its status tiles, its chart and its turns
   all refresh together, every poll seconds. Example: `MonitorSite`, `[monitor]` (was/still)
 - **poll seconds**: How often the open monitoring page asks for news and redraws itself: the chart, the status tiles (the bar to beat now, the scores

@@ -15,7 +15,7 @@ local_logs = true
 # log_level = "DEBUG"
 
 # The monitoring page: the last hour of turns, with each hinge, the exemplars, the portent and a chart of scores against the bar.
-# It is on by default in config/pom.toml. It shows what was said in the room, so it asks for a password, and it will NOT start until one is
-# set here. Choose your own.
+# It is on by default in config/pom.toml. It shows what was said in the room. config/pom.toml ships with require_password = false, so it asks
+# nobody; to ask for a password, set require_password = true here and choose one (it will NOT start without one then).
 [monitor]
 password = ""

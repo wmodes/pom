@@ -77,7 +77,7 @@ python scripts/dev/pipeline/run_printer_with_servers.py --wav meeting.wav --spee
 
 Any other option goes straight to the Printer (`python -m pom --help` lists them): `--terminal serial|console|none`, `--no-keyboard`, `--config FILE`. A recording must be 16 kHz mono.
 
-To watch what it is doing, open the monitoring page (it is on, but waits for a password): copy `config/pom.local.example.toml` to `config/pom.local.toml`, set a `password` under `[monitor]` (it is empty, and the page will not start until it is set), restart, and open `http://localhost:8080`. It shows the last hour of turns, with each hinge, the exemplars the oracle was shown, the portent, and a chart of scores against the bar. The hinge is what someone said in the room, so the page asks for the password and keeps nothing on disk.
+To watch what it is doing, open the monitoring page, `http://localhost:8080` (on the Pi, `http://pom1.local:8080`). It asks for no password as shipped (`[monitor] require_password = false`); to ask for one, set `require_password = true` and a `password` under `[monitor]` in `config/pom.local.toml` (copy it from `config/pom.local.example.toml`), and restart. It shows the last hour of turns, with each hinge, the exemplars the oracle was shown, the portent, and a chart of scores against the bar. The hinge is what someone said in the room, so the page keeps nothing on disk, and without a password anyone on the Printer's network can read it.
 
 ### On the Pi
 

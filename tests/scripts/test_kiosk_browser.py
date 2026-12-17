@@ -69,6 +69,9 @@ class TestWhenThePageCannotBeShown:
         reason = kiosk.refusal(config(password_on_localhost=True))
         assert "password_on_localhost" in reason and "false" in reason
 
+    def test_with_no_password_required_none_is_needed_and_this_machine_is_not_asked(self, kiosk):
+        assert kiosk.refusal(config(password="", require_password=False, password_on_localhost=True)) is None
+
     def test_otherwise_it_can(self, kiosk):
         assert kiosk.refusal(config()) is None
 

@@ -37,9 +37,9 @@ def refusal(config) -> Optional[str]:
     monitor = config.monitor
     if not monitor.enabled:
         return "the monitoring site is not enabled ([monitor] enabled), so there is no page to show"
-    if not monitor.password:
+    if monitor.password_missing:
         return "the monitoring site has no password ([monitor] password in config/pom.local.toml), so it does not run and there is no page to show"
-    if monitor.password_on_localhost:
+    if monitor.require_password and monitor.password_on_localhost:
         return ("the monitoring site asks the Printer's own machine for a password ([monitor] password_on_localhost = true), "
                 "and a screen with no keyboard cannot give one; set it to false to show the page here")
     return None

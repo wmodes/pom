@@ -7,6 +7,14 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Changed
+
+- **The monitoring page asks for no password** (2026-12-17, Wes). Safari on a phone kept forgetting it, even between pages. New `[monitor]
+  require_password`: true (the default in code, and what an unreadable value means) asks every visitor and will not start without a password; false
+  asks nobody, and the site logs that it is open. `config/pom.toml` ships it false, so anyone on the Printer's network can open the page and read what
+  the room said (`show_attempt_text` is still true). The kiosk and the whole-pipeline testbench follow the setting. Tests: the open site, the setting,
+  the kiosk and the PrinterBuilder; the secrets test now checks only text values, since `require_password` is a switch.
+
 ### Fixed
 
 - **The oracle's server no longer uses up the Pi's memory** (2026-12-15, Wes). On 2026-12-13 pom1 ran out of memory: llama-server had saved a

@@ -1473,7 +1473,8 @@ def test_the_shipped_config_and_the_template_hold_no_secret():
     """pom.toml is committed to a public repository. A key that looks like a secret must be empty in both files."""
     for name in ("pom.toml", "pom.local.example.toml"):
         for key, value in _keys(CONFIG_DIR / name).items():
-            if re.search(r"(^|[._])(password|passwd|secret|token|api_?key)$", key.lower()):      # not "max_tokens", which is a count
+            if isinstance(value, str) and re.search(r"(^|[._])(password|passwd|secret|token|api_?key)$", key.lower()):   # a secret is text: not
+                # "max_tokens", a count, nor "require_password", a switch
                 assert value == "", f"{name}: {key} must be empty, not a real value"
 
 
@@ -1678,3 +1679,21 @@ def test_the_shipped_config_sets_every_vitals_setting():
     from pom.defaults import VitalsSettings
     shipped = tomllib.loads((Path(__file__).resolve().parents[1] / "config" / "pom.toml").read_text(encoding="utf-8"))["vitals"]
     assert VitalsSettings(**shipped) == VitalsSettings()
+
+
+# --- [monitor] require_password ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("text, wanted", [("", True), ("require_password = false\n", False), ("require_password = true\n", True)])
+def test_require_password_is_read_and_is_on_unless_turned_off(tmp_path, text, wanted):
+    config = Config.load(write(tmp_path, "[monitor]\n" + text), environ={})
+    assert config.monitor.require_password is wanted
+
+
+def test_an_unreadable_require_password_asks_for_the_password_with_a_warning(tmp_path):
+    config = Config.load(write(tmp_path, '[monitor]\nrequire_password = "nope"\n'), environ={})
+    assert config.monitor.require_password is True and any("monitor.require_password must be" in w for w in config.problems.warnings)
+
+
+def test_the_shipped_config_asks_for_no_password():
+    assert Config.load(Path(__file__).resolve().parents[1] / "config" / "pom.toml", environ={}).monitor.require_password is False

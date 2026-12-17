@@ -404,17 +404,22 @@ temperature = 0.8
 # what someone said in the room, so the page keeps it in memory only, for the hour, and asks for a password.
 [monitor]
 
-# Whether the site starts with the Printer. It is on, but it will not start while the password below is empty, so a machine with no
+# Whether the site starts with the Printer. While require_password (below) is true it will not start without a password, so a machine with no
 # local file shows nothing and says so in its log; set the password in config/pom.local.toml to see the page. false turns it off.
 enabled = true
 
-# The address it listens on. 0.0.0.0 means every network interface, so anyone on the local network can reach the login.
+# The address it listens on. 0.0.0.0 means every network interface, so anyone on the local network can reach it.
 host = "0.0.0.0"
 
 # The port it listens on, 1 to 65535.
 port = 8080
 
-# The password. The site will not start while this is empty. DO NOT put the real one here: pom.toml is committed to a
+# Whether the site asks for the password. true asks everyone (the site will not start without a password). false asks nobody: anyone on the
+# Printer's network can open it and read what the room said, unless show_attempt_text below is false. Turned off 2026-12-17 (Wes) because Safari on
+# a phone kept forgetting the password, even between pages. A missing or bad value means true.
+require_password = false
+
+# The password, used while require_password is true. The site will not start without one then. DO NOT put the real one here: pom.toml is committed to a
 # public repository. Put `password = "..."` under [monitor] in config/pom.local.toml, which git ignores.
 password = ""
 

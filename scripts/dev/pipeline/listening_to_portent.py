@@ -28,7 +28,7 @@ Usage:
     listening_to_portent.py --mac-mic --monitor                  # also serve the monitoring site (see below)
 
 With --monitor the Printer's own MonitorSite runs, as it does on the Pi: open the address it prints, with any user name and the password from
-[monitor] in config/pom.local.toml (git ignores that file; the site will not start without a password). Without --monitor there is no site,
+[monitor] in config/pom.local.toml (git ignores that file; the site will not start without a password while [monitor] require_password is true). Without --monitor there is no site,
 whatever `[monitor] enabled` says. The site stops when the run does.
 """
 import argparse
@@ -108,7 +108,7 @@ def main() -> None:
     config = Config.load(args.config)
     bookkeeper = Bookkeeper(strict=config.strict)
     bookkeeper.set_up("WARNING", debug=config.debug)
-    if args.monitor and not config.monitor.password:
+    if args.monitor and config.monitor.password_missing:
         sys.exit("--monitor needs a password: put  password = \"...\"  under [monitor] in config/pom.local.toml (git ignores that file)")
     listening, scoring, oracle = config.listening, config.scorer, config.oracle
 
@@ -142,7 +142,7 @@ def main() -> None:
     if printer.site is not None:
         monitor = config.monitor
         print(f"  monitoring site: port {monitor.port} on {'this machine' if monitor.host == '0.0.0.0' else monitor.host}  "
-              f"(any user name; the password is [monitor] password; attempt text {'shown' if monitor.show_attempt_text else 'hidden'})")
+              f"({'any user name; the password is [monitor] password' if monitor.require_password else 'no password asked'}; attempt text {'shown' if monitor.show_attempt_text else 'hidden'})")
     print("  Listening (the boot slip is typed first, as on the Pi). ctrl-C quits.", flush=True)
 
     def stop_cleanly(signum, frame) -> None:

@@ -264,10 +264,12 @@ class MonitorSettings:
     """The `[monitor]` section: the monitoring site, a web page of the last hour of turns.
 
     Attributes:
-        enabled: True starts the site with the Printer (it still waits for a password).
+        enabled: True starts the site with the Printer (it still waits for a password, unless `require_password` is false).
         host: The address it listens on; 0.0.0.0 means every network interface, so anyone on the local network can reach it.
         port: The port it listens on, 1 to 65535.
-        password: The site's password. The site does not start while it is empty; set it in config/pom.local.toml,
+        require_password: True asks every visitor for the password (and the site does not start without one). False asks nobody: anyone who can
+            reach the site can read it, the words heard in the room included unless `show_attempt_text` is false. An unreadable value means true.
+        password: The site's password, when `require_password` is true. The site does not start while it is empty; set it in config/pom.local.toml,
             which git ignores, never in pom.toml.
         show_attempt_text: True shows the words of every attempt (what was heard) on the page: the hinge on the turn pages and in the list, and
             each dot's words in its tooltip on the chart. False shows numbers only.
@@ -303,6 +305,12 @@ class MonitorSettings:
     chart_notebook_max_entries: int = setting(5000, whole_at_least(1))
     hinge_snippet_chars: int = setting(90, whole_at_least(1))
     history_max_turns: int = setting(500, whole_at_least(1))
+    require_password: bool = setting(True, flag(when_unreadable=True))     # an unreadable flag leans toward privacy: the password is asked for
+
+    @property
+    def password_missing(self) -> bool:
+        """True when the site must ask for a password and has none to ask for, so it cannot run."""
+        return self.require_password and not self.password
     mic_down_after_seconds: float = setting(5.0, above_zero())
     service_down_after_seconds: float = setting(45.0, above_zero())
 

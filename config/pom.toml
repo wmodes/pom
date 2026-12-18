@@ -209,6 +209,12 @@ typed_lines_bar_influence = 0.1
 # this says only where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
 interactive_mode_at_start = false
 
+# Silent mode: while it is on, the Printer prints nothing. It still hears, scores and keeps its bar as usual, but every sentence that would
+# have been answered (from the room or the keyboard) is held back, as the cooldown holds one back, so when silent mode is turned off the
+# bar is where the room left it. It wins over interactive mode. The monitoring site has a tile that turns it on and off; this says only
+# where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
+silent_mode_at_start = false
+
 # --- percentile and decaying_quantile ---
 
 # The percentile the bar sits at: how much of the room's recent scores a score must beat. 100 means beating the best score; 99.5 lets about one score in 200

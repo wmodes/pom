@@ -35,7 +35,7 @@ and sets up the log with its `debug` setting, so `POM_STRICT=1` and `POM_DEBUG=1
   (default 30, so a one-minute tick comes every two seconds). It plays 35 stream minutes at once so the chart is not empty, and the invented room goes quiet
   fairly often, so you can watch the bar slide down and the silences drawn short. `--quiet-start 12` hears nothing for the first 12 stream minutes (a quiet
   start, drawn as a silence). `--printer up|waiting|down|none` sets the printer's light (default none) and `--light scorer=waiting` any other (mic, whisper, scorer, oracle).
-  The interactive mode tile is there and flips, but nothing is heard, so it changes nothing else on the page.
+  The interactive mode and silent mode tiles are there and flip, but nothing is heard, so they change nothing else on the page.
 - `monitor/` also has `report_vitals.py`: run on the Pi, it prints the vitals by day (portents, the oracle's memory, the memory left, microphone restarts) from the record `pom-vitals.timer`
   keeps; `--days 14` shows only the last 14.
 - `qualifying/`: `replay_scores_through_bar.py` replays a recorded stream of scores (by default the first hour of the live room, 2026-10-26, numbers only) through the real BarKeeper at

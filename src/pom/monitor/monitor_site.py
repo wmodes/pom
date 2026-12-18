@@ -31,7 +31,8 @@ Design decisions, and why:
   * THE ONE CONTROL. With an InteractiveModeSwitch the page has a tile, "interactive mode", that turns it on and off: the page's script
     sends `POST /api/interactive` with `{"on": true}` or false, behind the same password as every page. Only a JSON request is taken, which
     a form on another site cannot send, so another page in the same browser cannot flip it. Every open page shows the change on its next
-    poll. Without a switch there is no tile and no such address.
+    poll. Without a switch there is no tile and no such address. A SilentModeSwitch gets a second tile, "silent mode", the same way, through
+    `POST /api/silent`.
   * This module never reads Config; the entry point passes the settings in.
 """
 import hmac
@@ -206,6 +207,19 @@ _SCRIPT = """
         .catch(function () { set('connection', 'connection lost, retrying'); });
     });
   }
+  var silentToggle = document.getElementById('silent');
+  function showSilent(on) {
+    if (!silentToggle || typeof on !== 'boolean') { return; }
+    silentToggle.classList.toggle('on', on); silentToggle.setAttribute('aria-pressed', on ? 'true' : 'false'); set('silent', on ? 'on' : 'off');
+  }
+  if (silentToggle) {
+    silentToggle.addEventListener('click', function () {
+      var next = silentToggle.getAttribute('aria-pressed') !== 'true';
+      fetch('/api/silent', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: next})})
+        .then(function (r) { return r.json(); }).then(function (data) { showSilent(data.on); })
+        .catch(function () { set('connection', 'connection lost, retrying'); });
+    });
+  }
   function drawChart() {
     var box = document.getElementById('chart');
     if (box) { fetch('/chart.svg', {cache: 'no-store'}).then(function (r) { return r.text(); }).then(function (svg) { box.innerHTML = svg; }); }
@@ -216,7 +230,7 @@ _SCRIPT = """
       var s = data.stats;
       set('in_history', s.turns_in_history); set('per_hour', s.turns_per_hour); set('since_start', s.turns_since_start);
       set('last_ago', s.last_turn_ago); set('bar', s.bar_text); set('window', s.window_size); set('heard', s.attempts_heard);
-      set('scored', s.attempts_scored); set('uptime', s.uptime); showInteractive(s.interactive);
+      set('scored', s.attempts_scored); set('uptime', s.uptime); showInteractive(s.interactive); showSilent(s.silent);
       var latest = data.turns.length ? data.turns[0].id : null;
       if (latest !== newest) { location.reload(); }
       set('connection', '');
@@ -242,6 +256,7 @@ _INDEX = """<!doctype html>
   <div class="tile"><b data-stat="since_start">{{ s.turns_since_start }}</b><span>turns since start</span></div>
   <div class="tile"><b data-stat="uptime">{{ s.uptime }}</b><span>up</span></div>
   {% if s.interactive is not none %}<button type="button" id="interactive" class="tile toggle{% if s.interactive %} on{% endif %}" aria-pressed="{{ 'true' if s.interactive else 'false' }}"><b data-stat="interactive">{{ 'on' if s.interactive else 'off' }}</b><span>interactive mode</span></button>{% endif %}
+  {% if s.silent is not none %}<button type="button" id="silent" class="tile toggle{% if s.silent %} on{% endif %}" aria-pressed="{{ 'true' if s.silent else 'false' }}"><b data-stat="silent">{{ 'on' if s.silent else 'off' }}</b><span>silent mode</span></button>{% endif %}
 </div>
 {% if services %}<p class="services">{% for name, light in services %}<span>{{ name }}: {% if light == 'none' %}<b class="muted">none</b>{% else %}<b class="{{ light }}">{{ 'DOWN' if light == 'down' else light }}</b>{% endif %}</span> {% endfor %}</p>{% endif %}
 {% if s.algorithm or s.bar_description %}<p class="rule"><span class="muted">Bar type:</span> <b>{{ s.algorithm }}</b>{% if s.bar_description %} <span class="muted">&mdash; a score above {{ s.bar_description }}</span>{% endif %}</p>{% endif %}
@@ -302,7 +317,7 @@ class MonitorSite:
                  status_source: Optional[Callable[[], MonitorStatus]] = None,
                  clock: Callable[[], float] = time.time, strict: Optional[bool] = None, notebook: Optional[ChartNotebook] = None,
                  stream_now: Optional[Callable[[], float]] = None, stream_began_at: Optional[float] = None,
-                 interactive=None, bookkeeper: Optional[Bookkeeper] = None):
+                 interactive=None, bookkeeper: Optional[Bookkeeper] = None, silent=None):
         """Args:
             history: Where the turns are read from.
             monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one while `require_password` is true,
@@ -319,6 +334,7 @@ class MonitorSite:
             stream_began_at: The stream time at which listening began; a quiet start (no attempt for longer than the longest silence) is drawn as a
                 silence too, as long as the notebook still holds every attempt since then.
             interactive: The InteractiveModeSwitch (anything with `on` and `turn(on, by)`) the page's tile shows and flips; None for no tile.
+            silent: The SilentModeSwitch (the same kind of thing) the page's second tile shows and flips; None for no tile.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, MonitorSiteError, DEBUG, strict)
         self._history = history
@@ -329,6 +345,7 @@ class MonitorSite:
         self._stream_now = stream_now
         self._stream_began_at = stream_began_at
         self._interactive = interactive
+        self._silent = silent
         self._started_at = clock()
         self._server = None
         self._thread: Optional[threading.Thread] = None
@@ -410,18 +427,35 @@ class MonitorSite:
             "services": {str(name): str(MonitorLight.of(light)) for name, light in dict(status.services).items()},
             "algorithm": str(status.algorithm or ""),
             "bar_description": str(status.bar_description or ""),
-            "interactive": self._interactive_on(),
+            "interactive": self._switch_on(self._interactive, "interactive mode"),
+            "silent": self._switch_on(self._silent, "silent mode"),
         }
 
-    def _interactive_on(self) -> Optional[bool]:
-        """Whether interactive mode is on, or None if there is no switch (no tile) or it cannot be asked (a warning; the page goes on)."""
-        if self._interactive is None:
+    def _switch_on(self, switch, mode: str) -> Optional[bool]:
+        """Whether a mode's switch is on, or None if there is no switch (no tile) or it cannot be asked (a warning; the page goes on)."""
+        if switch is None:
             return None
         try:
-            return self._interactive.on is True
+            return switch.on is True
         except Exception as problem:               # a failing switch must never take the page down
-            self.logger.warning("the interactive mode switch could not be asked (%s); the page shows no tile", type(problem).__name__)
+            self.logger.warning("the %s switch could not be asked (%s); the page shows no tile", mode, type(problem).__name__)
             return None
+
+    def _flip(self, switch, mode: str):
+        """Turns a mode's switch to what the page's script asked for, and answers with where it is now (JSON `{"on": ...}`)."""
+        if switch is None:
+            abort(404)
+        if not request.is_json:              # only the page's own script sends JSON; a form on another site cannot
+            abort(415)
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or "on" not in body:
+            abort(400)
+        try:
+            on = switch.turn(body["on"], by="the monitor")
+        except Exception as problem:         # a failing switch must never take the page down
+            self.logger.warning("the %s switch could not be flipped (%s)", mode, type(problem).__name__)
+            abort(500)
+        return jsonify({"on": on is True})
 
     def _hinge_text(self, record: TurnRecord, short: bool) -> str:
         if not self.monitor.show_attempt_text:
@@ -560,18 +594,10 @@ class MonitorSite:
 
         @app.post("/api/interactive")
         def api_interactive():
-            if self._interactive is None:
-                abort(404)
-            if not request.is_json:              # only the page's own script sends JSON; a form on another site cannot
-                abort(415)
-            body = request.get_json(silent=True)
-            if not isinstance(body, dict) or "on" not in body:
-                abort(400)
-            try:
-                on = self._interactive.turn(body["on"], by="the monitor")
-            except Exception as problem:         # a failing switch must never take the page down
-                self.logger.warning("the interactive mode switch could not be flipped (%s)", type(problem).__name__)
-                abort(500)
-            return jsonify({"on": on is True})
+            return self._flip(self._interactive, "interactive mode")
+
+        @app.post("/api/silent")
+        def api_silent():
+            return self._flip(self._silent, "silent mode")
 
         return app

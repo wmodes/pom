@@ -17,8 +17,8 @@ Usage:
     serve_fake_turns.py --chart --speed 60 # ...with the stream clock running 60 times faster than the wall clock (default 30)
     serve_fake_turns.py --check            # serve on a free port, read the page's JSON feed once, and exit
 
-The "interactive mode" tile is the real InteractiveModeSwitch, starting where config/pom.toml says. Here it only shows and flips: the
-invented attempts are not judged by it.
+The "interactive mode" and "silent mode" tiles are the real InteractiveModeSwitch and SilentModeSwitch, starting where config/pom.toml
+says. Here they only show and flip: the invented attempts are not judged by them.
 
 ctrl-C quits.
 """
@@ -42,6 +42,7 @@ from pom.library import Passage                                                 
 from pom.monitor import MonitorSite, MonitorStatus, ChartNotebook, TurnHistory, silence_shape  # noqa: E402
 from pom.qualifying import Ruling, bar_keeper_from_settings               # noqa: E402
 from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch    # noqa: E402
+from pom.qualifying.silent_mode_switch import SilentModeSwitch    # noqa: E402
 from pom.vocabulary import MonitorLight                                           # noqa: E402
 from pom.writing import Portent                                                 # noqa: E402
 
@@ -154,6 +155,7 @@ def main() -> None:
     # the password and the hidden words are this script's own (its flags), whatever the config says
     monitor = dataclasses.replace(config.monitor, password=args.password, show_attempt_text=not args.hide_attempt_text)
     interactive = InteractiveModeSwitch(config.qualifying.interactive_mode_at_start)
+    silent = SilentModeSwitch(config.qualifying.silent_mode_at_start)
     if args.chart:
         room = InventedRoom(config, rng, args.speed, quiet_start_minutes=args.quiet_start,
                             history_seconds=None if args.history_minutes is None else args.history_minutes * 60.0)
@@ -163,14 +165,14 @@ def main() -> None:
                            status_source=lambda: MonitorStatus(bar=room.keeper.bar_at(room.now()), window_size=room.keeper.window_size_at(room.now()),
                                                                attempts_heard=room.heard, attempts_scored=room.scored, services=services,
                                                                algorithm=config.qualifying.algorithm, bar_description=room.keeper.describe()),
-                           interactive=interactive)
+                           interactive=interactive, silent=silent)
     else:
         history = TurnHistory(config.monitor)
         for n in range(5):
             fake_turn(history, rng, n)
         site = MonitorSite(history, monitor, config.chart,
                            status_source=lambda: MonitorStatus(bar=6.84, window_size=118, attempts_heard=1432, attempts_scored=1391, services=services),
-                           interactive=interactive)
+                           interactive=interactive, silent=silent)
     if not site.start("127.0.0.1" if args.check else "0.0.0.0", 0 if args.check else args.port):
         sys.exit("the site did not start (the log above says why)")
 

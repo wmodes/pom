@@ -40,6 +40,7 @@ from pom.vocabulary import MonitorLight
 from pom.printing import ConsoleTerminal, PortentFormatter, TerminalPort, TerminalPortFinder
 from pom.qualifying import bar_keeper_from_settings
 from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch
+from pom.qualifying.silent_mode_switch import SilentModeSwitch
 from pom.scoring import ClipScorer, ScorerModelClient, ScorerWarmer, WordTagger
 from pom.timekeeper import Timekeeper
 from pom.writing import OracleModelClient, PortentWriter, PromptBuilder
@@ -216,6 +217,12 @@ class PrinterBuilder:
         """Whether the room's words are judged as if typed to the Printer: one switch for every room, flipped from the monitoring site, starting
         where `[qualifying] interactive_mode_at_start` says."""
         return InteractiveModeSwitch(self.config.qualifying.interactive_mode_at_start, bookkeeper=self.bookkeeper)
+
+    @cached_property
+    def silent(self) -> SilentModeSwitch:
+        """Whether every hinge is held back and nothing printed: one switch, read by the Conductor, flipped from the monitoring site, starting
+        where `[qualifying] silent_mode_at_start` says."""
+        return SilentModeSwitch(self.config.qualifying.silent_mode_at_start, bookkeeper=self.bookkeeper)
 
     @cached_property
     def take_cutter(self) -> TakeCutter:
@@ -396,7 +403,8 @@ class PrinterBuilder:
             self.logger.warning("the monitoring site is enabled but has no password ([monitor] password in config/pom.local.toml); it will not run")
             return None
         return MonitorSite(self.history, monitor, self.config.chart, clock=time.time, notebook=self.notebook, stream_now=self.timekeeper.now,
-                           stream_began_at=STREAM_STARTED_AT, status_source=self.status_now, interactive=self.interactive, bookkeeper=self.bookkeeper)
+                           stream_began_at=STREAM_STARTED_AT, status_source=self.status_now, interactive=self.interactive, bookkeeper=self.bookkeeper,
+                           silent=self.silent)
 
     # --- the whole Printer -------------------------------------------------------------------------------------------------------------
 
@@ -409,7 +417,8 @@ class PrinterBuilder:
     @cached_property
     def conductor(self) -> Conductor:
         return Conductor(self.floor, self.turn_taker, self.make_room, self.keyboard, on_attempt=self.note, on_turn=self.turned,
-                         restart_room=not self.options.wav, conductor_settings=self.config.conductor, bookkeeper=self.bookkeeper)
+                         restart_room=not self.options.wav, conductor_settings=self.config.conductor, bookkeeper=self.bookkeeper,
+                         silent=self.silent)
 
     @cached_property
     def printer(self) -> Printer:

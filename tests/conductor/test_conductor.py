@@ -12,6 +12,7 @@ import pytest
 from pom.defaults import ConductorSettings
 from pom.conductor import Conductor, ConductorError, FloorKeeper, FloorState, NoSoundSource
 from pom.qualifying import Attempt, Ruling
+from pom.qualifying.silent_mode_switch import SilentModeSwitch
 from pom.scoring import ScoredBy
 
 LISTENING = FloorState.LISTENING
@@ -190,6 +191,89 @@ class TestWhatIsOffered:
         with rig.running():
             assert wait_for(lambda: len(rig.taker.turns) == 1)
         assert rig.taker.turns == [("keyboard", "Typed.")]
+
+
+class SwitchThatFails:
+    @property
+    def on(self):
+        raise RuntimeError("cannot be asked")
+
+
+class TestSilentMode:
+    """While the SilentModeSwitch is on, every hinge is shown marked held and takes no turn; everything else is as usual."""
+
+    def test_a_hinge_from_the_room_is_held_back_and_shown_as_held(self):
+        rig = Rig([room(attempt("One."), hinge("Two."), attempt("Three."))], silent=SilentModeSwitch(True))
+        with rig.running():
+            assert wait_for(lambda: len(rig.seen) == 3)
+            time.sleep(0.05)
+        assert rig.taker.turns == [] and rig.conductor.turns_taken == 0 and rig.conductor.hinges_held == 1
+        assert [(a.text, a.ruling) for a in rig.seen] == [("One.", Ruling.DID_NOT_QUALIFY), ("Two.", Ruling.HELD),
+                                                          ("Three.", Ruling.DID_NOT_QUALIFY)]
+        held, original = rig.seen[1], hinge("Two.")
+        assert (held.score, held.heard_at, held.bar, held.window_size, held.counted, held.kind) == \
+               (original.score, original.heard_at, original.bar, original.window_size, original.counted, original.kind)
+
+    def test_a_hinge_from_the_keyboard_is_held_back_too(self):
+        keyboard = FakeKeyboard(hinge("Typed."))
+        rig = Rig([room()], keyboard=keyboard, silent=SilentModeSwitch(True))
+        with rig.running():
+            assert wait_for(lambda: rig.conductor.hinges_held == 1)
+            time.sleep(0.05)
+        assert rig.taker.turns == [] and [a.ruling for a in rig.seen] == [Ruling.HELD]
+
+    def test_the_ears_stay_open_and_the_floor_free(self):
+        finder, ears = room(hinge("H."))
+        rig = Rig([(finder, ears)], silent=SilentModeSwitch(True))
+        with rig.running():
+            assert wait_for(lambda: rig.conductor.hinges_held == 1)
+            time.sleep(0.05)
+            assert "pause" not in ears.events and rig.floor.state is LISTENING
+
+    def test_with_the_switch_off_a_hinge_takes_its_turn_as_usual(self):
+        rig = Rig([room(hinge("H."))], silent=SilentModeSwitch(False))
+        with rig.running():
+            assert wait_for(lambda: len(rig.taker.turns) == 1)
+        assert rig.conductor.hinges_held == 0 and rig.seen[0].ruling is Ruling.QUALIFIED
+
+    def test_flipping_it_off_lets_the_next_hinge_through(self):
+        switch = SilentModeSwitch(True)
+        finder, ears = room(hinge("First."), lambda: switch.turn(False), hinge("Second."))
+        rig = Rig([(finder, ears)], silent=switch)
+        with rig.running():
+            assert wait_for(lambda: len(rig.taker.turns) == 1)
+        assert rig.taker.turns == [("room", "Second.")] and rig.conductor.hinges_held == 1
+
+    def test_a_switch_that_cannot_be_asked_counts_as_off_with_a_warning(self, logged):
+        rig = Rig([room(hinge("H."))], silent=SwitchThatFails())
+        with rig.running():
+            assert wait_for(lambda: len(rig.taker.turns) == 1)
+        assert any("the silent mode switch could not be asked (RuntimeError)" in w for w in logged.of(rig.conductor).warnings())
+
+    def test_a_hinge_that_is_not_an_attempt_is_still_held_back_with_a_warning(self, logged):
+        class Odd:
+            is_hinge, text, heard_at = True, "Odd.", 3.0
+        odd = Odd()
+        rig = Rig([room(odd)], silent=SilentModeSwitch(True))
+        with rig.running():
+            assert wait_for(lambda: rig.conductor.hinges_held == 1)
+            time.sleep(0.05)
+        assert rig.taker.turns == [] and rig.seen == [odd]
+        assert any("could not be marked held" in w for w in logged.of(rig.conductor).warnings())
+
+    def test_each_held_hinge_is_logged_with_where_it_came_from_and_nothing_said(self, logged):
+        rig = Rig([room(hinge(SECRET))], silent=SilentModeSwitch(True))
+        with rig.running():
+            assert wait_for(lambda: rig.conductor.hinges_held == 1)
+        lines = logged.messages("pom.conductor.conductor")
+        assert "conductor: the room's hinge heard at stream 10.0 s was held back (silent mode; 1 held so far)" in lines
+        assert "secret" not in "\n".join(lines)
+
+    def test_without_a_switch_silent_mode_is_never_on(self):
+        rig = Rig([room(hinge("H."))])
+        with rig.running():
+            assert wait_for(lambda: len(rig.taker.turns) == 1)
+        assert rig.conductor.hinges_held == 0
 
 
 class TestTheEarsFollowTheFloor:

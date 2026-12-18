@@ -311,6 +311,10 @@ and the *bar* is Qualifying's.
   had been typed: its score is multiplied by the score multiplier and it meets the bar with the typed lines bar influence, with no cooldown.
   It is a way to talk to the Printer when there is no keyboard. It is off whenever the Printer starts, unless `interactive_mode_at_start`
   says otherwise. Example: `InteractiveModeSwitch`, `interactive_mode_at_start` (was/still)
+- **silent mode**: A switch on the monitoring page, beside interactive mode. While it is on, the Printer prints nothing: it still hears,
+  scores and keeps its bar as usual, but every hinge (from the room or the keyboard) is held back, shown on the page as held (as the
+  cooldown holds one), and no turn is taken. It wins over interactive mode. It is off whenever the Printer starts, unless
+  `silent_mode_at_start` says otherwise. Example: `SilentModeSwitch`, `silent_mode_at_start`, `hinges_held` (new)
 - **keyboard watcher**: Defined under *Conductor*, beside the hinge finder.
 
 ## Conductor: running the pipeline

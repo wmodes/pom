@@ -14,6 +14,8 @@ Design decisions, and why:
     nothing is called out while it is held.
   * Every flip that changes it is logged at INFO, with who flipped it, so the journal shows when the Printer's rules changed.
   * A value that is not true or false is the switch's fallback, off, with a warning (`strict` raises instead).
+  * ONE SWITCH, TWO MODES. SilentModeSwitch (silent_mode_switch.py) is this same switch under another name: a subclass sets `MODE`, the name
+    its log lines use, and `_logger_from`, so its lines come from its own module.
 """
 import threading
 from typing import Optional
@@ -32,14 +34,16 @@ class InteractiveModeSwitchError(ValueError):
 class InteractiveModeSwitch:
     """Holds whether interactive mode is on, for every thread that asks."""
 
+    MODE = "interactive mode"              # the name the log lines use; a subclass for another mode sets its own
+
     def __init__(self, on_at_start: bool = False, strict: Optional[bool] = None, bookkeeper: Optional[Bookkeeper] = None):
         """Args:
             on_at_start: Whether interactive mode is on when the Printer starts (`[qualifying] interactive_mode_at_start`).
             strict: Raise InteractiveModeSwitchError on any problem instead of logging it; None (the default) follows the project's `strict` setting.
             bookkeeper: The Bookkeeper the entry point built; it hands this class its logger. None (a test or a tool) gives a plain one.
         """
-        self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, InteractiveModeSwitchError, DEBUG, strict)
-        self.check = ValueChecker(self.logger, "InteractiveModeSwitch")
+        self.logger = self._logger_from(bookkeeper or Bookkeeper(), strict)
+        self.check = ValueChecker(self.logger, type(self).__name__)
         self._lock = threading.Lock()
         self._on = self._checked(on_at_start, "__init__", "on_at_start")
 
@@ -60,8 +64,12 @@ class InteractiveModeSwitch:
         with self._lock:
             changed, self._on = self._on != on, on
         if changed:
-            self.logger.info("interactive mode is %s%s", "on" if on else "off", f" (by {by})" if by else "")
+            self.logger.info("%s is %s%s", self.MODE, "on" if on else "off", f" (by {by})" if by else "")
         return on
+
+    def _logger_from(self, bookkeeper: Bookkeeper, strict: Optional[bool]):
+        """This class's logger, under this module's name and DEBUG line; a subclass in another module returns its own."""
+        return bookkeeper.logger_for(__name__, InteractiveModeSwitchError, DEBUG, strict)
 
     def _checked(self, value, method: str, argument: str) -> bool:
         """The value as True or False (text such as "on" or "off" is read as one); anything else is off, with a warning."""

@@ -7,6 +7,16 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ## [Unreleased]
 
+### Added
+
+- **Silent mode: the Printer prints nothing while it is on** (2026-12-18, Wes). A second tile on the monitoring page, "silent mode", after
+  "interactive mode". While it is on the Conductor holds back every hinge, from the room and the keyboard: the page shows it as held (as the
+  cooldown holds one) and no turn is taken. Hearing, scoring and the bar go on as usual, so turning it off finds the bar where the room left it.
+  It wins over interactive mode. New `[qualifying] silent_mode_at_start` (false), `SilentModeSwitch` (the InteractiveModeSwitch under another
+  name; the name in that switch's log lines is now a class setting), `POST /api/silent`, and the Conductor's `silent` and `hinges_held`. Chosen
+  over a score multiplier of 0, which would have fed zeros into the bar and left typed lines printing. Tests: the switch, the Conductor's gate,
+  the tile, the setting and the PrinterBuilder.
+
 ### Changed
 
 - **The monitoring page asks for no password** (2026-12-17, Wes). Safari on a phone kept forgetting it, even between pages. New `[monitor]

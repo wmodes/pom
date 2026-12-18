@@ -322,6 +322,19 @@ class TestWhereSoundComesFrom:
         response = builder.site.app.test_client().post("/api/interactive", json={"on": True}, headers=auth)
         assert response.status_code == 200 and finder.interactive.on is True
 
+    @pytest.mark.parametrize("written, expected", [("", False), ("[qualifying]\nsilent_mode_at_start = true\n", True)])
+    def test_the_silent_switch_starts_where_the_config_says(self, tmp_path, written, expected):
+        config = config_from(tmp_path, written + '[terminal]\nmode = "none"\n')
+        assert PrinterBuilder(config, Options()).silent.on is expected
+
+    def test_the_monitor_flips_the_silent_switch_the_conductor_asks(self, tmp_path):
+        config = config_from(tmp_path, '[monitor]\npassword = "pw"\n[terminal]\nmode = "none"\n')
+        builder = PrinterBuilder(config, Options())
+        assert builder.conductor.silent is builder.silent
+        auth = {"Authorization": "Basic " + base64.b64encode(b"x:pw").decode()}
+        response = builder.site.app.test_client().post("/api/silent", json={"on": True}, headers=auth)
+        assert response.status_code == 200 and builder.conductor.silent.on is True
+
     def test_each_room_s_transcription_pipeline_is_handed_the_listening_settings(self, tmp_path):
         config = config_from(tmp_path, '[listening]\nroom_tone_memory = 2\n[terminal]\nmode = "none"\n')
         finder, ears = PrinterBuilder(config, Options()).make_room()

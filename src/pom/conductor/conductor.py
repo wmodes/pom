@@ -26,6 +26,10 @@ Design decisions, and why:
     HingeFinder; the room thread builds a fresh one (`room_factory`) after `restart_pause_seconds`, and again and again for as long as it
     takes, so plugging the microphone back in is all it needs. (A recording that ends is the end of the run: `restart_room=False`.) A
     thread that dies in a way nobody expected is started again by the watching thread. Nothing here may stop the oracle.
+  * SILENT MODE. While the SilentModeSwitch it is handed is on, a hinge (from the room or the keyboard alike) is held back: it is shown to
+    `on_attempt` marked HELD, as a score held by the cooldown is, and it never asks for the floor, so no turn is taken and nothing is
+    printed. Hearing, scoring and the bar are untouched (the BarKeeper ruled on it before it got here), so when silent mode is turned off the
+    bar is where the room left it. A switch that cannot be asked counts as off, with a warning: printing has priority.
   * NOTHING SAID IS KEPT. Attempts and portents pass through; nothing is logged but counts, labels and seconds.
   * SHUTTING DOWN. `stop()`, from any thread (a signal handler, a test), shuts the ears for good and closes the keyboard, and `run()` returns
     after waiting at most `JOIN_SECONDS` (5) for each thread. So a turn that is only a moment from done finishes, but a portent being typed
@@ -35,6 +39,7 @@ Design decisions, and why:
     entry point uses it to feed the monitoring site's chart and to print a testbench line) and `on_turn(attempt, result)` for every turn;
     a callback that raises is recorded and ignored.
 """
+import dataclasses
 import queue
 import threading
 from typing import Callable, Optional
@@ -43,6 +48,7 @@ from pom.conductor.floor_keeper import FloorKeeper, FloorState
 from pom.bookkeeper.bookkeeper import Bookkeeper
 from pom.defaults import ConductorSettings
 from pom.qualifying.attempt import Attempt
+from pom.qualifying.bar_keeper import Ruling
 
 DEBUG = None   # None follows the project debug flag; True/False overrides it for this module
 
@@ -65,12 +71,15 @@ class Conductor:
         logger: Where this class says what it has to say (a LogRecorder from the Bookkeeper).
         conductor_settings: The `[conductor]` settings it was handed (it reads `restart_pause_seconds` and `check_seconds`).
         hinges_dropped: How many hinges arrived while the floor was held and were dropped.
+        hinges_held: How many hinges were held back because silent mode was on.
+        silent: The SilentModeSwitch it asks about each hinge, or None (silent mode is never on).
         turns_taken: How many turns have been handed to the turn thread.
     """
 
     def __init__(self, floor: FloorKeeper, turn_taker, room_factory: Callable[[], tuple], keyboard=None,
                  on_attempt: Optional[Callable[[Attempt], object]] = None, on_turn: Optional[Callable[..., object]] = None,
-                 restart_room: bool = True, *, conductor_settings: ConductorSettings, strict: Optional[bool] = None, bookkeeper: Optional[Bookkeeper] = None):
+                 restart_room: bool = True, *, conductor_settings: ConductorSettings, strict: Optional[bool] = None, bookkeeper: Optional[Bookkeeper] = None,
+                 silent=None):
         """Args:
             floor: The FloorKeeper.
             turn_taker: A TurnTaker (anything with take_turn(turn, attempt) returning a result).
@@ -84,8 +93,11 @@ class Conductor:
                 `check_seconds` (how often the watching thread looks at the floor and the threads).
             strict: Raise ConductorError on any problem instead of logging it; None (the default) follows the project's `strict` setting.
             bookkeeper: The Bookkeeper the entry point built; it hands this class its logger. None (a test or a tool) gives a plain one.
+            silent: The SilentModeSwitch (anything with `on`), asked about each hinge; while it is on every hinge is held back. None means
+                silent mode is never on.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, ConductorError, DEBUG, strict)
+        self.silent = silent
         self._floor, self._turn_taker, self._room_factory, self._keyboard = floor, turn_taker, room_factory, keyboard
         self._on_attempt, self._on_turn = on_attempt, on_turn
         self._restart_room = bool(restart_room)
@@ -97,6 +109,7 @@ class Conductor:
         self._turns: "queue.Queue" = queue.Queue()
         self._threads: dict = {}
         self.hinges_dropped = 0
+        self.hinges_held = 0
         self.turns_taken = 0
 
     # --- Running --------------------------------------------------------------------
@@ -245,7 +258,11 @@ class Conductor:
                 return
 
     def _offer(self, attempt: Attempt, who: str) -> None:
-        """Every attempt is shown; one that qualified asks for the floor, and if it gets it the ears shut at once and the turn is handed on."""
+        """Every attempt is shown; one that qualified asks for the floor, and if it gets it the ears shut at once and the turn is handed on.
+        While silent mode is on, a hinge is shown as held and asks for nothing."""
+        if getattr(attempt, "is_hinge", False) and self._silent_on():
+            self._hold_back(attempt, who)
+            return
         self._call_back(self._on_attempt, attempt)
         if not getattr(attempt, "is_hinge", False):
             return
@@ -261,6 +278,28 @@ class Conductor:
         self.turns_taken += 1
         self.logger.info("conductor: the %s's hinge heard at stream %.1f s takes the floor (turn %d)", who, attempt.heard_at, self.turns_taken)
         self._turns.put((turn, attempt))
+
+    def _silent_on(self) -> bool:
+        """True while the switch says silent mode is on. A switch that cannot be asked counts as off, with a warning: printing has priority."""
+        if self.silent is None:
+            return False
+        try:
+            return self.silent.on is True
+        except Exception as problem:
+            self.logger.warning("the silent mode switch could not be asked (%s); the hinge goes on as usual", type(problem).__name__)
+            return False
+
+    def _hold_back(self, attempt: Attempt, who: str) -> None:
+        """Shows a hinge marked HELD (so the page draws it as a score the cooldown held) and takes no turn for it."""
+        try:
+            shown = dataclasses.replace(attempt, ruling=Ruling.HELD)
+        except Exception as problem:               # not an Attempt: it is shown as it came, and still held back
+            self.logger.warning("a held-back hinge could not be marked held (%s); it is shown as it came", type(problem).__name__)
+            shown = attempt
+        self.hinges_held += 1
+        self.logger.info("conductor: the %s's hinge heard at stream %.1f s was held back (silent mode; %d held so far)", who,
+                         getattr(attempt, "heard_at", 0.0), self.hinges_held)
+        self._call_back(self._on_attempt, shown)
 
     # --- The turn thread ------------------------------------------------------------
 

@@ -14,6 +14,7 @@ from pom.defaults import ChartSettings, MonitorSettings
 from pom.library import Passage
 from pom.monitor import MonitorSite, MonitorSiteError, MonitorStatus, ChartNotebook, SilenceShape, TurnHistory
 from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch
+from pom.qualifying.silent_mode_switch import SilentModeSwitch
 from pom.vocabulary import MonitorLight
 from pom.writing import Portent
 
@@ -1376,6 +1377,85 @@ class TestTheInteractiveModeTile:
         page = get(make(interactive=InteractiveModeSwitch())[2], "/").get_data(as_text=True)
         assert "fetch('/api/interactive', {method: 'POST'" in page and "'Content-Type': 'application/json'" in page
         assert "showInteractive(s.interactive)" in page
+
+
+def silence(client, body, headers=None):
+    """POSTs to the silent switch's address as the page's script does: JSON, with the password."""
+    return client.post("/api/silent", data=json.dumps(body), headers=headers if headers is not None else basic(),
+                       content_type="application/json")
+
+
+class TestTheSilentModeTile:
+    """With a SilentModeSwitch the page has a second tile, after the interactive one, that shows it and flips it; without one, nothing."""
+
+    def test_without_a_switch_there_is_no_tile_and_no_address(self):
+        _, _, client, _ = make(interactive=InteractiveModeSwitch())
+        assert 'id="silent"' not in get(client, "/").get_data(as_text=True)
+        assert silence(client, {"on": True}).status_code == 404
+        assert get(client, "/api/turns").get_json()["stats"]["silent"] is None
+
+    def test_the_tile_shows_off_and_comes_after_the_interactive_tile(self):
+        _, _, client, _ = make(interactive=InteractiveModeSwitch(), silent=SilentModeSwitch())
+        page = get(client, "/").get_data(as_text=True)
+        assert 'id="silent" class="tile toggle" aria-pressed="false"><b data-stat="silent">off</b><span>silent mode</span>' in page
+        assert page.index('id="interactive"') < page.index('id="silent"') < page.index("</div>", page.index('id="silent"'))
+
+    def test_the_tile_shows_on(self):
+        _, _, client, _ = make(silent=SilentModeSwitch(True))
+        page = get(client, "/").get_data(as_text=True)
+        assert 'id="silent" class="tile toggle on" aria-pressed="true"><b data-stat="silent">on</b>' in page
+
+    def test_flipping_it_turns_only_the_silent_switch_and_says_so(self, logged):
+        silent, interactive = SilentModeSwitch(), InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=interactive, silent=silent)
+        response = silence(client, {"on": True})
+        assert response.status_code == 200 and response.get_json() == {"on": True} and silent.on is True and interactive.on is False
+        assert logged.of(silent).infos() == ["silent mode is on (by the monitor)"]
+        assert silence(client, {"on": False}).get_json() == {"on": False} and silent.on is False
+
+    def test_flipping_interactive_mode_leaves_silent_mode_alone(self):
+        silent, interactive = SilentModeSwitch(), InteractiveModeSwitch()
+        _, _, client, _ = make(interactive=interactive, silent=silent)
+        flip(client, {"on": True})
+        assert interactive.on is True and silent.on is False
+
+    def test_the_feed_shows_the_switch_on_every_poll(self):
+        switch = SilentModeSwitch()
+        _, _, client, _ = make(silent=switch)
+        first = get(client, "/api/turns").get_json()["stats"]["silent"]
+        switch.turn(True)
+        assert (first, get(client, "/api/turns").get_json()["stats"]["silent"]) == (False, True)
+
+    def test_flipping_needs_the_password_when_one_is_required(self):
+        switch = SilentModeSwitch()
+        _, _, client, _ = make(silent=switch)
+        assert silence(client, {"on": True}, headers={}).status_code == 401 and switch.on is False
+
+    def test_a_form_cannot_flip_it(self):
+        switch = SilentModeSwitch()
+        _, _, client, _ = make(silent=switch)
+        assert client.post("/api/silent", data={"on": "true"}, headers=basic()).status_code == 415 and switch.on is False
+
+    @pytest.mark.parametrize("body", [{}, ["on"], "on", {"off": True}])
+    def test_a_request_that_does_not_say_on_is_refused(self, body):
+        switch = SilentModeSwitch(True)
+        _, _, client, _ = make(silent=switch)
+        assert silence(client, body).status_code == 400 and switch.on is True
+
+    def test_a_switch_that_cannot_be_asked_leaves_the_page_up_without_the_tile(self, logged):
+        site, _, client, _ = make(silent=SwitchThatFails())
+        response = get(client, "/")
+        assert response.status_code == 200 and 'id="silent"' not in response.get_data(as_text=True)
+        assert "the silent mode switch could not be asked (RuntimeError)" in logged.of(site).warnings()[0]
+
+    def test_a_switch_that_cannot_be_flipped_answers_with_an_error_and_a_warning(self, logged):
+        site, _, client, _ = make(silent=SwitchThatFails())
+        assert silence(client, {"on": True}).status_code == 500
+        assert any("the silent mode switch could not be flipped (RuntimeError)" in line for line in logged.of(site).warnings())
+
+    def test_the_page_flips_it_with_json_and_shows_it_on_each_poll(self):
+        page = get(make(silent=SilentModeSwitch())[2], "/").get_data(as_text=True)
+        assert "fetch('/api/silent', {method: 'POST'" in page and "showSilent(s.silent)" in page
 
 
 class TestThePasswordOnLocalhost:

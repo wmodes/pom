@@ -334,6 +334,22 @@ def test_the_replay_testbench_begins_its_stream_at_zero(tmp_path):
     assert first == pytest.approx(6.8, abs=0.05) and last < 5.4
 
 
+def test_the_replay_testbench_replays_interactive_mode_each_way(tmp_path):
+    """An hour of a room that scores 4s and 6s, with interactive mode on: today's way creeps the bar up, A holds it at the starting bar, and B
+    feeds the bar exactly as interactive mode off does while qualifying many more."""
+    scores = tmp_path / "scores.csv"
+    scores.write_text("seconds_into_recording,score\n" + "".join(f"{i * 5},{4 if i % 2 else 6}\n" for i in range(720)), encoding="utf-8")
+    result = run("scripts/dev/qualifying/replay_scores_through_bar.py", "--scores", str(scores), "--interactive", "--every-minutes", "20")
+    assert result.returncode == 0, result.stderr
+    rows = {line.split()[0]: line.split()[1:] for line in result.stdout.strip().splitlines()[-4:]}
+    assert list(rows) == ["off", "today", "A", "B"]
+    bars = {way: [float(value) for value in row[2:]] for way, row in rows.items()}         # 0m, 20m, 40m and the end
+    qualified = {way: int(row[0]) for way, row in rows.items()}
+    assert bars["today"][-1] > bars["today"][0] + 1.0 and bars["today"] == sorted(bars["today"])
+    assert bars["A"] == [bars["A"][0]] * len(bars["A"])
+    assert bars["B"] == bars["off"] and qualified["B"] > qualified["off"]
+
+
 def test_every_script_that_builds_a_bookkeeper_follows_the_projects_strict_and_debug_settings():
     """POM_STRICT and POM_DEBUG reach the testbenches as they reach the Printer: through the config, into the one Bookkeeper (Design Audit 04 item 4)."""
     import re

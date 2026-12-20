@@ -9,6 +9,12 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **The bar replay can replay interactive mode** (2026-12-20, Wes). `replay_scores_through_bar.py --interactive` judges every score as
+  interactive mode does and feeds the bar four ways, printing the bar every `--every-minutes` (10): off, today (`typed_lines_bar_influence`),
+  A (influence 0) and B (judged boosted, the bar fed the raw score by the usual rule). On the live room's hour, today's way climbs the bar
+  from 6.8 to 9.9, as the bar climbed in the 2026-12-18 demo; A holds it at 6.8; B follows the room as with interactive mode off.
+  Test: each way on an invented hour.
+
 - **Silent mode: the Printer prints nothing while it is on** (2026-12-18, Wes). A second tile on the monitoring page, "silent mode", after
   "interactive mode". While it is on the Conductor holds back every hinge, from the room and the keyboard: the page shows it as held (as the
   cooldown holds one) and no turn is taken. Hearing, scoring and the bar go on as usual, so turning it off finds the bar where the room left it.

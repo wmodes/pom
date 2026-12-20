@@ -15,6 +15,17 @@ Usage:
     replay_scores_through_bar.py --scores other.csv --bar-percentile 99 --half-life 120
     replay_scores_through_bar.py --anchor-interval-minutes 0.25 --anchor-score 5.5      # try other ticks (the config's `anchor_*`)
     replay_scores_through_bar.py --after-silence-minutes 10 --after-silence-minutes 30  # also: where the bar sits that long after the last score
+    replay_scores_through_bar.py --interactive                 # the same hour with interactive mode on all the way, judged several ways (below)
+
+With `--interactive`, every score is judged as interactive mode judges it (times `typed_lines_score_multiplier`, no cooldown), and the bar is fed
+in one of several ways, one row each, with the bar printed every `--every-minutes` (10) minutes so a creep shows:
+  * off:   interactive mode off, the usual `rule()`, for comparison.
+  * today: what the Printer does now: `rule_typed()` with the config's `typed_lines_bar_influence`, so each score goes into the bar as
+           the bar plus that much of the way up to the multiplied score.
+  * A:     the same with an influence of 0, so each score goes into the bar as the bar itself.
+  * B:     the multiplied score is compared with the bar, but the bar is fed the raw score by the usual `rule()`, as if interactive mode
+           were off. The Printer has no such way yet: it is put together here from the BarKeeper's public `bar_at()` and `rule()`.
+It counts qualifiers, not prints: on the Printer a qualifier that comes while a portent is being written or printed is dropped.
 """
 import argparse
 import csv
@@ -70,6 +81,47 @@ def replay(settings, pairs: list, offset_seconds: float, silence_minutes: tuple 
             "after": after}
 
 
+INTERACTIVE_WAYS = ("off", "today", "A", "B")
+
+
+def replay_interactive(settings, pairs: list, offset_seconds: float, way: str, every_minutes: float) -> dict:
+    """Runs the scores through a fresh BarKeeper built from `settings`, with interactive mode on and the bar fed `way` (see the module
+    docstring); how many qualified, how often an hour, and the bar every `every_minutes` minutes from the first score, and at the end."""
+    keeper = bar_keeper_from_settings(settings, STREAM_STARTED_AT)
+    multiplier = settings.typed_lines_score_multiplier
+    influence = {"today": settings.typed_lines_bar_influence, "A": 0.0}.get(way)
+    qualified, marks, next_mark = 0, [], pairs[0][0]
+    for seconds, score in pairs:
+        now = seconds + offset_seconds
+        while seconds >= next_mark:                    # the bar at each mark, as it stood before the first score at or after it
+            marks.append(keeper.bar_at(next_mark + offset_seconds))
+            next_mark += every_minutes * 60.0
+        if way == "off":
+            ruling = keeper.rule(score, now)
+        elif way == "B":
+            level = keeper.bar_at(now)
+            ruling = Ruling.QUALIFIED if level is not None and score * multiplier > level else Ruling.DID_NOT_QUALIFY
+            keeper.rule(score, now)                    # fed as if interactive mode were off; its own ruling (and cooldown) is not used
+        else:
+            ruling = keeper.rule_typed(score * multiplier, now, bar_influence=influence)
+        qualified += ruling is Ruling.QUALIFIED
+    hours = (pairs[-1][0] - pairs[0][0]) / 3600.0 if len(pairs) > 1 else 0.0
+    return {"qualified": qualified, "per_hour": qualified / hours if hours else 0.0, "marks": marks,
+            "end": keeper.bar_at(pairs[-1][0] + offset_seconds)}
+
+
+def print_interactive(base, pairs: list, offset: float, every_minutes: float) -> None:
+    """Prints one row for each way of feeding the bar in interactive mode."""
+    print(f"interactive mode on throughout: scores times {base.typed_lines_score_multiplier:g}, no cooldown; "
+          f"'today' feeds the bar with influence {base.typed_lines_bar_influence:g}")
+    results = {way: replay_interactive(base, pairs, offset, way, every_minutes) for way in INTERACTIVE_WAYS}
+    count = max(len(r["marks"]) for r in results.values())
+    print(f"{'way':>5}  {'qualified':>9}  {'per hour':>8}  " + "  ".join(f"{'%gm' % (n * every_minutes):>5}" for n in range(count)) + f"  {'end':>5}")
+    for way, r in results.items():
+        marks = "  ".join("    -" if level is None else f"{level:5.2f}" for level in r["marks"])
+        print(f"{way:>5}  {r['qualified']:9d}  {r['per_hour']:8.1f}  {marks}  {r['end']:5.2f}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--scores", default=DEFAULT_SCORES, help="a CSV with seconds_into_recording and score columns")
@@ -83,6 +135,8 @@ def main():
     parser.add_argument("--anchor-interval-minutes", type=float, default=None,
                         help="minutes between ticks (default: the config's anchor_interval_minutes); a huge number means no ticks")
     parser.add_argument("--config", default=os.path.join(ROOT, "config", "pom.toml"), help="the config file to read")
+    parser.add_argument("--interactive", action="store_true", help="replay with interactive mode on, the bar fed each way (see the docstring)")
+    parser.add_argument("--every-minutes", type=float, default=10.0, help="with --interactive: print the bar every this many minutes (default 10)")
     args = parser.parse_args()
 
     config = Config.load(args.config)
@@ -99,6 +153,13 @@ def main():
     if not pairs:
         sys.exit(f"no scores in {args.scores}")
     offset = args.offset_hours * 3600.0
+    if args.interactive:
+        if args.every_minutes <= 0:
+            sys.exit("--every-minutes must be above 0")
+        print(f"{len(pairs)} scores over {(pairs[-1][0] - pairs[0][0]) / 60:.0f} minutes; {base.algorithm}, percentile {base.bar_percentile:g}, "
+              f"starting bar {base.starting_bar:g}; first score {args.offset_hours:g} h after the start")
+        print_interactive(base, pairs, offset, args.every_minutes)
+        return
 
     print(f"{len(pairs)} scores over {(pairs[-1][0] - pairs[0][0]) / 60:.0f} minutes; {base.algorithm}, percentile {base.bar_percentile:g}, "
           f"half-life {base.half_life_seconds:g} s, starting bar {base.starting_bar:g}, cooldown {base.cooldown_seconds:g} s, "

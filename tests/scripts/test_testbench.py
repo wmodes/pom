@@ -334,12 +334,12 @@ def test_the_replay_testbench_begins_its_stream_at_zero(tmp_path):
     assert first == pytest.approx(6.8, abs=0.05) and last < 5.4
 
 
-def test_the_replay_testbench_replays_interactive_mode_each_way(tmp_path):
-    """An hour of a room that scores 4s and 6s, with interactive mode on: today's way creeps the bar up, A holds it at the starting bar, and B
-    feeds the bar exactly as interactive mode off does while qualifying many more."""
+def test_the_replay_testbench_replays_demo_mode_each_way(tmp_path):
+    """An hour of a room that scores 4s and 6s, with demo mode on: today's way creeps the bar up, A holds it at the starting bar, and B
+    feeds the bar exactly as demo mode off does while qualifying many more."""
     scores = tmp_path / "scores.csv"
     scores.write_text("seconds_into_recording,score\n" + "".join(f"{i * 5},{4 if i % 2 else 6}\n" for i in range(720)), encoding="utf-8")
-    result = run("scripts/dev/qualifying/replay_scores_through_bar.py", "--scores", str(scores), "--interactive", "--every-minutes", "20")
+    result = run("scripts/dev/qualifying/replay_scores_through_bar.py", "--scores", str(scores), "--demo", "--every-minutes", "20")
     assert result.returncode == 0, result.stderr
     rows = {line.split()[0]: line.split()[1:] for line in result.stdout.strip().splitlines()[-4:]}
     assert list(rows) == ["off", "today", "A", "B"]

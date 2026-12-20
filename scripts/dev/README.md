@@ -35,13 +35,13 @@ and sets up the log with its `debug` setting, so `POM_STRICT=1` and `POM_DEBUG=1
   (default 30, so a one-minute tick comes every two seconds). It plays 35 stream minutes at once so the chart is not empty, and the invented room goes quiet
   fairly often, so you can watch the bar slide down and the silences drawn short. `--quiet-start 12` hears nothing for the first 12 stream minutes (a quiet
   start, drawn as a silence). `--printer up|waiting|down|none` sets the printer's light (default none) and `--light scorer=waiting` any other (mic, whisper, scorer, oracle).
-  The interactive mode and silent mode tiles are there and flip, but nothing is heard, so they change nothing else on the page.
+  The demo mode and silent mode tiles are there and flip, but nothing is heard, so they change nothing else on the page.
 - `monitor/` also has `report_vitals.py`: run on the Pi, it prints the vitals by day (portents, the oracle's memory, the memory left, microphone restarts) from the record `pom-vitals.timer`
   keeps; `--days 14` shows only the last 14.
 - `qualifying/`: `replay_scores_through_bar.py` replays a recorded stream of scores (by default the first hour of the live room, 2026-10-26, numbers only) through the real BarKeeper at
   several `qualifier_bar_influence` values and prints the qualifiers an hour, the share of scores above the bar, and the bar's level. `--offset-hours 30` makes the first score
-  come 30 hours after the Printer started, so the bar's starting line has faded. It needs no models and no servers. `--interactive` replays the
-  hour with interactive mode on throughout and prints the bar every 10 minutes four ways: off, today (`typed_lines_bar_influence`), A (influence 0)
+  come 30 hours after the Printer started, so the bar's starting line has faded. It needs no models and no servers. `--demo` replays the
+  hour with demo mode on throughout and prints the bar every 10 minutes four ways: off, today (`typed_lines_bar_influence`), A (influence 0)
   and B (judged boosted, the bar fed the raw score by the usual rule).
   `report_score_percentiles.py` reports a percentile (the 90th unless `--percentile` says otherwise) of the scores each recording already earned, the four meetings and the live room, and of all of them pooled, from the numbers-only score files in
   `data/recordings/work/zoom-scores/`, over every score and over the model's alone. It does not re-score or replay anything; re-score into new files when the scorer's prompt or model changes and run it again (the files' dates are shown). `--scores FILE` reads other files.

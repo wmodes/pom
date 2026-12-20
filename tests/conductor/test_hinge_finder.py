@@ -13,7 +13,7 @@ from pom.listening import ClipLevel, Take, TakeCutter
 from pom.listening.take_cutter import Clip
 from pom.conductor import HingeFinder
 from pom.qualifying import Attempt, BarKeeper, PercentileBar, Ruling
-from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch
+from pom.qualifying.demo_mode_switch import DemoModeSwitch
 from pom.scoring import ScoredBy, ScoredClip
 
 QUIET = 2.0
@@ -73,11 +73,11 @@ def bar_keeper(min_scores=3, cooldown=60.0):
     return BarKeeper(PercentileBar(settings), settings)
 
 
-def finder(segments, scores=None, score_room_tone=False, take_cutter=None, scored_by=ScoredBy.MODEL, interactive=None, qualifying=None,
+def finder(segments, scores=None, score_room_tone=False, take_cutter=None, scored_by=ScoredBy.MODEL, demo=None, qualifying=None,
            on_each=None, **tracking):
     pipeline, scorer = FakeTranscriptionPipeline(segments, on_each=on_each), FakeScorer(scores, scored_by)
     made = HingeFinder(pipeline, take_cutter or TakeCutter(ListeningSettings()), scorer, bar_keeper(**tracking),
-                       ListeningSettings(score_room_tone=score_room_tone), qualifying=qualifying, interactive=interactive)
+                       ListeningSettings(score_room_tone=score_room_tone), qualifying=qualifying, demo=demo)
     return made, pipeline, scorer
 
 
@@ -202,15 +202,15 @@ class BrokenSwitch:
         raise RuntimeError("no switch here")
 
 
-class TestInteractiveMode:
+class TestDemoMode:
     """While the switch is on, each sentence is judged as a typed line is: the typed lines' multiplier and bar influence, no cooldown."""
     QUIETS = [segment("One.", 10.0), segment("Two.", 20.0), segment("Three.", 30.0)]
     SCORES = {"One.": QUIET, "Two.": QUIET, "Three.": QUIET, "Four.": LOUD, "Five.": LOUD + 0.5, "Six.": QUIET}
 
     def scored(self, segments, on=True, on_from=0, **settings):
         """The sentences found, with the switch turned `on` from the take numbered `on_from` (the room's first takes are judged as usual)."""
-        switch = InteractiveModeSwitch()
-        made, _, _ = finder(segments, scores=self.SCORES, interactive=switch, qualifying=QualifyingSettings(**settings),
+        switch = DemoModeSwitch()
+        made, _, _ = finder(segments, scores=self.SCORES, demo=switch, qualifying=QualifyingSettings(**settings),
                             on_each=lambda _, number: switch.turn(on and number >= on_from))
         return found(made)
 
@@ -234,19 +234,19 @@ class TestInteractiveMode:
         assert [s.ruling for s in sentences[-2:]] == [Ruling.QUALIFIED, Ruling.HELD]
         assert sentences[-2].score == LOUD
 
-    def test_an_interactive_hinge_starts_no_cooldown_for_the_room(self):
-        switch = InteractiveModeSwitch()
+    def test_an_demo_hinge_starts_no_cooldown_for_the_room(self):
+        switch = DemoModeSwitch()
 
         def on_only_for_the_fourth(_, number):
             switch.turn(number == 3)
-        made, _, _ = finder(self.QUIETS + [segment("Four.", 40.0), segment("Five.", 50.0)], scores=self.SCORES, interactive=switch,
+        made, _, _ = finder(self.QUIETS + [segment("Four.", 40.0), segment("Five.", 50.0)], scores=self.SCORES, demo=switch,
                             qualifying=QualifyingSettings(typed_lines_score_multiplier=1.0), on_each=on_only_for_the_fourth)
         sentences = found(made)
         assert [s.ruling for s in sentences[-2:]] == [Ruling.QUALIFIED, Ruling.QUALIFIED]
 
     def test_the_switch_is_asked_for_every_sentence(self):
-        switch = InteractiveModeSwitch()
-        made, _, _ = finder([segment("Four."), segment("Five.", 20.0)], scores=self.SCORES, interactive=switch,
+        switch = DemoModeSwitch()
+        made, _, _ = finder([segment("Four."), segment("Five.", 20.0)], scores=self.SCORES, demo=switch,
                             qualifying=QualifyingSettings(typed_lines_score_multiplier=2.0), on_each=lambda _, number: switch.turn(number == 1))
         assert [s.score for s in found(made)] == [LOUD, (LOUD + 0.5) * 2.0]
 
@@ -258,22 +258,22 @@ class TestInteractiveMode:
 
     def test_an_unscored_sentence_is_still_ignored(self):
         made, _, _ = finder([segment("Hello there.")], scored_by=ScoredBy.UNSCORED, scores={"Hello there.": None},
-                            interactive=InteractiveModeSwitch(True))
+                            demo=DemoModeSwitch(True))
         sentence = found(made)[0]
         assert sentence.score is None and sentence.ruling is Ruling.NO_MARK
 
-    def test_the_timing_line_says_it_was_interactive(self, logged):
-        made, _, _ = finder([segment("The dog barks at ghosts.", ends_at=12.5)], interactive=InteractiveModeSwitch(True))
+    def test_the_timing_line_says_it_was_demo(self, logged):
+        made, _, _ = finder([segment("The dog barks at ghosts.", ends_at=12.5)], demo=DemoModeSwitch(True))
         found(made)
         line = logged.of(made).infos()[0]
-        assert line.startswith("scored a speech of 5 words heard at stream 12.5 s in ") and line.endswith(": did not qualify (interactive)")
+        assert line.startswith("scored a speech of 5 words heard at stream 12.5 s in ") and line.endswith(": did not qualify (demo)")
 
     def test_without_settings_it_uses_the_default_multiplier(self):
-        made, _, _ = finder([segment("Four.")], scores=self.SCORES, interactive=InteractiveModeSwitch(True))
+        made, _, _ = finder([segment("Four.")], scores=self.SCORES, demo=DemoModeSwitch(True))
         assert found(made)[0].score == pytest.approx(LOUD * QualifyingSettings().typed_lines_score_multiplier)
 
     def test_a_switch_that_cannot_be_asked_judges_as_usual_with_a_warning(self, logged):
-        made, _, _ = finder([segment("Four.")], scores=self.SCORES, interactive=BrokenSwitch())
+        made, _, _ = finder([segment("Four.")], scores=self.SCORES, demo=BrokenSwitch())
         sentence = found(made)[0]
         assert sentence.score == LOUD and sentence.ruling is Ruling.DID_NOT_QUALIFY
         assert len(logged.of(made).warnings()) == 1 and "RuntimeError" in logged.of(made).warnings()[0]

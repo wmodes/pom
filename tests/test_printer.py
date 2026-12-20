@@ -301,26 +301,26 @@ class TestWhereSoundComesFrom:
         build_printer(config, Options())
         assert handed == [config.oracle, config.oracle]                     # the prompt builder's, then the client's
 
-    def test_every_room_is_handed_the_one_interactive_switch_and_the_qualifying_settings(self, tmp_path):
+    def test_every_room_is_handed_the_one_demo_switch_and_the_qualifying_settings(self, tmp_path):
         config = config_from(tmp_path, '[terminal]\nmode = "none"\n')
         builder = PrinterBuilder(config, Options())
         first, _ = builder.make_room()
         second, _ = builder.make_room()
-        assert first.interactive is builder.interactive and second.interactive is builder.interactive
+        assert first.demo is builder.demo and second.demo is builder.demo
         assert first.qualifying is config.qualifying
 
-    @pytest.mark.parametrize("written, expected", [("", False), ("[qualifying]\ninteractive_mode_at_start = true\n", True)])
-    def test_the_interactive_switch_starts_where_the_config_says(self, tmp_path, written, expected):
+    @pytest.mark.parametrize("written, expected", [("", False), ("[qualifying]\ndemo_mode_at_start = true\n", True)])
+    def test_the_demo_switch_starts_where_the_config_says(self, tmp_path, written, expected):
         config = config_from(tmp_path, written + '[terminal]\nmode = "none"\n')
-        assert PrinterBuilder(config, Options()).interactive.on is expected
+        assert PrinterBuilder(config, Options()).demo.on is expected
 
     def test_the_monitor_flips_the_switch_the_rooms_ask(self, tmp_path):
         config = config_from(tmp_path, '[monitor]\npassword = "pw"\n[terminal]\nmode = "none"\n')
         builder = PrinterBuilder(config, Options())
         finder, _ = builder.make_room()
         auth = {"Authorization": "Basic " + base64.b64encode(b"x:pw").decode()}
-        response = builder.site.app.test_client().post("/api/interactive", json={"on": True}, headers=auth)
-        assert response.status_code == 200 and finder.interactive.on is True
+        response = builder.site.app.test_client().post("/api/demo", json={"on": True}, headers=auth)
+        assert response.status_code == 200 and finder.demo.on is True
 
     @pytest.mark.parametrize("written, expected", [("", False), ("[qualifying]\nsilent_mode_at_start = true\n", True)])
     def test_the_silent_switch_starts_where_the_config_says(self, tmp_path, written, expected):

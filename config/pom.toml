@@ -203,15 +203,15 @@ typed_lines_score_multiplier = 1.5
 # or below it, goes in as the bar plus this much of the way up to its (multiplied) score. A plain number, not limited to 0 to 1.
 typed_lines_bar_influence = 0.1
 
-# Interactive mode: while it is on, everything the room says is treated as if it were typed to the Printer. Each sentence (speech and
+# Demo mode: while it is on, everything the room says is treated as if it were typed to the Printer. Each sentence (speech and
 # lyrics) has its score multiplied by typed_lines_score_multiplier, goes to the bar by typed_lines_bar_influence, and has no cooldown (and
 # starts none), so a room talking to the Printer gets answers one after another. The monitoring site has a tile that turns it on and off;
 # this says only where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
-interactive_mode_at_start = false
+demo_mode_at_start = false
 
 # Silent mode: while it is on, the Printer prints nothing. It still hears, scores and keeps its bar as usual, but every sentence that would
 # have been answered (from the room or the keyboard) is held back, as the cooldown holds one back, so when silent mode is turned off the
-# bar is where the room left it. It wins over interactive mode. The monitoring site has a tile that turns it on and off; this says only
+# bar is where the room left it. It wins over demo mode. The monitoring site has a tile that turns it on and off; this says only
 # where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
 silent_mode_at_start = false
 

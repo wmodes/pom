@@ -28,8 +28,8 @@ Design decisions, and why:
   * What the page says about the Printer's state (the bar now, how many attempts were heard, which servers are up) is not
     known here: the caller passes a function that returns a MonitorStatus. Without one the page says only what the history
     knows.
-  * THE ONE CONTROL. With an InteractiveModeSwitch the page has a tile, "interactive mode", that turns it on and off: the page's script
-    sends `POST /api/interactive` with `{"on": true}` or false, behind the same password as every page. Only a JSON request is taken, which
+  * THE ONE CONTROL. With an DemoModeSwitch the page has a tile, "demo mode", that turns it on and off: the page's script
+    sends `POST /api/demo` with `{"on": true}` or false, behind the same password as every page. Only a JSON request is taken, which
     a form on another site cannot send, so another page in the same browser cannot flip it. Every open page shows the change on its next
     poll. Without a switch there is no tile and no such address. A SilentModeSwitch gets a second tile, "silent mode", the same way, through
     `POST /api/silent`.
@@ -194,16 +194,16 @@ _SCRIPT = """
   var chartBox = document.getElementById('chart');
   if (chartBox) { chartBox.scrollLeft = chartBox.scrollWidth; }     // a chart wider than the screen opens on "now", at its right end
   function set(name, value) { var el = document.querySelector('[data-stat="' + name + '"]'); if (el) el.textContent = value; }
-  var toggle = document.getElementById('interactive');
-  function showInteractive(on) {
+  var toggle = document.getElementById('demo');
+  function showDemo(on) {
     if (!toggle || typeof on !== 'boolean') { return; }
-    toggle.classList.toggle('on', on); toggle.setAttribute('aria-pressed', on ? 'true' : 'false'); set('interactive', on ? 'on' : 'off');
+    toggle.classList.toggle('on', on); toggle.setAttribute('aria-pressed', on ? 'true' : 'false'); set('demo', on ? 'on' : 'off');
   }
   if (toggle) {
     toggle.addEventListener('click', function () {
       var next = toggle.getAttribute('aria-pressed') !== 'true';
-      fetch('/api/interactive', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: next})})
-        .then(function (r) { return r.json(); }).then(function (data) { showInteractive(data.on); })
+      fetch('/api/demo', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: next})})
+        .then(function (r) { return r.json(); }).then(function (data) { showDemo(data.on); })
         .catch(function () { set('connection', 'connection lost, retrying'); });
     });
   }
@@ -230,7 +230,7 @@ _SCRIPT = """
       var s = data.stats;
       set('in_history', s.turns_in_history); set('per_hour', s.turns_per_hour); set('since_start', s.turns_since_start);
       set('last_ago', s.last_turn_ago); set('bar', s.bar_text); set('window', s.window_size); set('heard', s.attempts_heard);
-      set('scored', s.attempts_scored); set('uptime', s.uptime); showInteractive(s.interactive); showSilent(s.silent);
+      set('scored', s.attempts_scored); set('uptime', s.uptime); showDemo(s.demo); showSilent(s.silent);
       var latest = data.turns.length ? data.turns[0].id : null;
       if (latest !== newest) { location.reload(); }
       set('connection', '');
@@ -255,7 +255,7 @@ _INDEX = """<!doctype html>
   <div class="tile"><b><span data-stat="scored" style="font-size:inherit;color:inherit">{{ s.attempts_scored }}</span> / <span data-stat="heard" style="font-size:inherit;color:inherit">{{ s.attempts_heard }}</span></b><span>attempts scored / heard</span></div>
   <div class="tile"><b data-stat="since_start">{{ s.turns_since_start }}</b><span>turns since start</span></div>
   <div class="tile"><b data-stat="uptime">{{ s.uptime }}</b><span>up</span></div>
-  {% if s.interactive is not none %}<button type="button" id="interactive" class="tile toggle{% if s.interactive %} on{% endif %}" aria-pressed="{{ 'true' if s.interactive else 'false' }}"><b data-stat="interactive">{{ 'on' if s.interactive else 'off' }}</b><span>interactive mode</span></button>{% endif %}
+  {% if s.demo is not none %}<button type="button" id="demo" class="tile toggle{% if s.demo %} on{% endif %}" aria-pressed="{{ 'true' if s.demo else 'false' }}"><b data-stat="demo">{{ 'on' if s.demo else 'off' }}</b><span>demo mode</span></button>{% endif %}
   {% if s.silent is not none %}<button type="button" id="silent" class="tile toggle{% if s.silent %} on{% endif %}" aria-pressed="{{ 'true' if s.silent else 'false' }}"><b data-stat="silent">{{ 'on' if s.silent else 'off' }}</b><span>silent mode</span></button>{% endif %}
 </div>
 {% if services %}<p class="services">{% for name, light in services %}<span>{{ name }}: {% if light == 'none' %}<b class="muted">none</b>{% else %}<b class="{{ light }}">{{ 'DOWN' if light == 'down' else light }}</b>{% endif %}</span> {% endfor %}</p>{% endif %}
@@ -317,7 +317,7 @@ class MonitorSite:
                  status_source: Optional[Callable[[], MonitorStatus]] = None,
                  clock: Callable[[], float] = time.time, strict: Optional[bool] = None, notebook: Optional[ChartNotebook] = None,
                  stream_now: Optional[Callable[[], float]] = None, stream_began_at: Optional[float] = None,
-                 interactive=None, bookkeeper: Optional[Bookkeeper] = None, silent=None):
+                 demo=None, bookkeeper: Optional[Bookkeeper] = None, silent=None):
         """Args:
             history: Where the turns are read from.
             monitor: The `[monitor]` settings. Its password is the site's; the site does not run without one while `require_password` is true,
@@ -333,7 +333,7 @@ class MonitorSite:
             stream_now: Returns the stream time now, the chart's right edge, so the chart moves through silence; without it the edge is the newest attempt.
             stream_began_at: The stream time at which listening began; a quiet start (no attempt for longer than the longest silence) is drawn as a
                 silence too, as long as the notebook still holds every attempt since then.
-            interactive: The InteractiveModeSwitch (anything with `on` and `turn(on, by)`) the page's tile shows and flips; None for no tile.
+            demo: The DemoModeSwitch (anything with `on` and `turn(on, by)`) the page's tile shows and flips; None for no tile.
             silent: The SilentModeSwitch (the same kind of thing) the page's second tile shows and flips; None for no tile.
         """
         self.logger = (bookkeeper or Bookkeeper()).logger_for(__name__, MonitorSiteError, DEBUG, strict)
@@ -344,7 +344,7 @@ class MonitorSite:
         self._clock = clock
         self._stream_now = stream_now
         self._stream_began_at = stream_began_at
-        self._interactive = interactive
+        self._demo = demo
         self._silent = silent
         self._started_at = clock()
         self._server = None
@@ -427,7 +427,7 @@ class MonitorSite:
             "services": {str(name): str(MonitorLight.of(light)) for name, light in dict(status.services).items()},
             "algorithm": str(status.algorithm or ""),
             "bar_description": str(status.bar_description or ""),
-            "interactive": self._switch_on(self._interactive, "interactive mode"),
+            "demo": self._switch_on(self._demo, "demo mode"),
             "silent": self._switch_on(self._silent, "silent mode"),
         }
 
@@ -592,9 +592,9 @@ class MonitorSite:
                 turns.append(item)
             return jsonify({"stats": stats, "turns": turns})
 
-        @app.post("/api/interactive")
-        def api_interactive():
-            return self._flip(self._interactive, "interactive mode")
+        @app.post("/api/demo")
+        def api_demo():
+            return self._flip(self._demo, "demo mode")
 
         @app.post("/api/silent")
         def api_silent():

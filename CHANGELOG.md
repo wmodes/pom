@@ -25,6 +25,11 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **Interactive mode is now demo mode, everywhere** (2026-12-20, Wes). The tile reads "demo mode", it flips through `POST /api/demo`, the
+  feed's stat is `demo`, the setting is `[qualifying] demo_mode_at_start` (an old `interactive_mode_at_start` is warned about as unknown), the
+  switch is `DemoModeSwitch` in `demo_mode_switch.py`, the HingeFinder's and PrinterBuilder's switch is `demo`, and the log says "demo mode is
+  on". The bar replay's option is `--demo`. What it does is unchanged. Entries below keep the old name, as written at the time.
+
 - **The monitoring page asks for no password** (2026-12-17, Wes). Safari on a phone kept forgetting it, even between pages. New `[monitor]
   require_password`: true (the default in code, and what an unreadable value means) asks every visitor and will not start without a password; false
   asks nobody, and the site logs that it is open. `config/pom.toml` ships it false, so anyone on the Printer's network can open the page and read what

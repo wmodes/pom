@@ -39,7 +39,7 @@ from pom.monitor import ChartNotebook, MonitorSite, MonitorStatus, ServicePoller
 from pom.vocabulary import MonitorLight
 from pom.printing import ConsoleTerminal, PortentFormatter, TerminalPort, TerminalPortFinder
 from pom.qualifying import bar_keeper_from_settings
-from pom.qualifying.interactive_mode_switch import InteractiveModeSwitch
+from pom.qualifying.demo_mode_switch import DemoModeSwitch
 from pom.qualifying.silent_mode_switch import SilentModeSwitch
 from pom.scoring import ClipScorer, ScorerModelClient, ScorerWarmer, WordTagger
 from pom.timekeeper import Timekeeper
@@ -213,10 +213,10 @@ class PrinterBuilder:
         return bar_keeper_from_settings(self.config.qualifying, STREAM_STARTED_AT, bookkeeper=self.bookkeeper, stream_now=self.timekeeper.now)
 
     @cached_property
-    def interactive(self) -> InteractiveModeSwitch:
+    def demo(self) -> DemoModeSwitch:
         """Whether the room's words are judged as if typed to the Printer: one switch for every room, flipped from the monitoring site, starting
-        where `[qualifying] interactive_mode_at_start` says."""
-        return InteractiveModeSwitch(self.config.qualifying.interactive_mode_at_start, bookkeeper=self.bookkeeper)
+        where `[qualifying] demo_mode_at_start` says."""
+        return DemoModeSwitch(self.config.qualifying.demo_mode_at_start, bookkeeper=self.bookkeeper)
 
     @cached_property
     def silent(self) -> SilentModeSwitch:
@@ -273,7 +273,7 @@ class PrinterBuilder:
                             stream_now=self.timekeeper.now)
         self.timekeeper.follow(ears)
         return HingeFinder(ears, self.take_cutter, self.scorer, self.bar_keeper, listening, bookkeeper=self.bookkeeper,
-                           stream_now=self.timekeeper.now, qualifying=self.config.qualifying, interactive=self.interactive), ears
+                           stream_now=self.timekeeper.now, qualifying=self.config.qualifying, demo=self.demo), ears
 
     # --- writing and printing ----------------------------------------------------------------------------------------------------------
 
@@ -403,7 +403,7 @@ class PrinterBuilder:
             self.logger.warning("the monitoring site is enabled but has no password ([monitor] password in config/pom.local.toml); it will not run")
             return None
         return MonitorSite(self.history, monitor, self.config.chart, clock=time.time, notebook=self.notebook, stream_now=self.timekeeper.now,
-                           stream_began_at=STREAM_STARTED_AT, status_source=self.status_now, interactive=self.interactive, bookkeeper=self.bookkeeper,
+                           stream_began_at=STREAM_STARTED_AT, status_source=self.status_now, demo=self.demo, bookkeeper=self.bookkeeper,
                            silent=self.silent)
 
     # --- the whole Printer -------------------------------------------------------------------------------------------------------------

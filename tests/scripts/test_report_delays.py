@@ -56,6 +56,15 @@ class TestReadingTheJournal:
 
 
 class TestOneTurn:
+    def test_the_scoring_line_with_its_score_bar_and_modes_is_timed_the_same(self, script):
+        """Since 2026-12-20 the scoring line also says the score, the bar and the modes; the timings read from it are unchanged."""
+        newer = [line.replace("in 1.5 s: qualified", "in 1.5 s: score 6.30 (×1.5 = 9.45) against a bar of 7.30: qualified (demo; silent)")
+                 for line in ONE_TURN]
+        assert newer != ONE_TURN
+        old, new = read_all(script, ONE_TURN), read_all(script, newer)
+        assert new.scoring_seconds == old.scoring_seconds == [1.5]
+        assert vars(new.turns[0]) == vars(old.turns[0])
+
     def test_each_stage_of_the_turn_is_timed(self, script):
         turn = read_all(script, ONE_TURN).turns[0]
         assert (turn.turn, turn.who, turn.outcome) == (1, "room", "printed")

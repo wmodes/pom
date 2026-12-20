@@ -273,7 +273,8 @@ class PrinterBuilder:
                             stream_now=self.timekeeper.now)
         self.timekeeper.follow(ears)
         return HingeFinder(ears, self.take_cutter, self.scorer, self.bar_keeper, listening, bookkeeper=self.bookkeeper,
-                           stream_now=self.timekeeper.now, qualifying=self.config.qualifying, demo=self.demo), ears
+                           stream_now=self.timekeeper.now, qualifying=self.config.qualifying, demo=self.demo,
+                           silent=self.silent), ears
 
     # --- writing and printing ----------------------------------------------------------------------------------------------------------
 

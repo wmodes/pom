@@ -14,6 +14,7 @@ from pom.listening.take_cutter import Clip
 from pom.conductor import HingeFinder
 from pom.qualifying import Attempt, BarKeeper, PercentileBar, Ruling
 from pom.qualifying.demo_mode_switch import DemoModeSwitch
+from pom.qualifying.silent_mode_switch import SilentModeSwitch
 from pom.scoring import ScoredBy, ScoredClip
 
 QUIET = 2.0
@@ -74,10 +75,10 @@ def bar_keeper(min_scores=3, cooldown=60.0):
 
 
 def finder(segments, scores=None, score_room_tone=False, take_cutter=None, scored_by=ScoredBy.MODEL, demo=None, qualifying=None,
-           on_each=None, **tracking):
+           on_each=None, silent=None, **tracking):
     pipeline, scorer = FakeTranscriptionPipeline(segments, on_each=on_each), FakeScorer(scores, scored_by)
     made = HingeFinder(pipeline, take_cutter or TakeCutter(ListeningSettings()), scorer, bar_keeper(**tracking),
-                       ListeningSettings(score_room_tone=score_room_tone), qualifying=qualifying, demo=demo)
+                       ListeningSettings(score_room_tone=score_room_tone), qualifying=qualifying, demo=demo, silent=silent)
     return made, pipeline, scorer
 
 
@@ -234,7 +235,7 @@ class TestDemoMode:
         assert [s.ruling for s in sentences[-2:]] == [Ruling.QUALIFIED, Ruling.HELD]
         assert sentences[-2].score == LOUD
 
-    def test_an_demo_hinge_starts_no_cooldown_for_the_room(self):
+    def test_a_demo_hinge_starts_no_cooldown_for_the_room(self):
         switch = DemoModeSwitch()
 
         def on_only_for_the_fourth(_, number):
@@ -266,7 +267,8 @@ class TestDemoMode:
         made, _, _ = finder([segment("The dog barks at ghosts.", ends_at=12.5)], demo=DemoModeSwitch(True))
         found(made)
         line = logged.of(made).infos()[0]
-        assert line.startswith("scored a speech of 5 words heard at stream 12.5 s in ") and line.endswith(": did not qualify (demo)")
+        assert line.startswith("scored a speech of 5 words heard at stream 12.5 s in ")
+        assert line.endswith(": score 3.00 (×1.5 = 4.50) against a bar of 1000.00: did not qualify (demo)")
 
     def test_without_settings_it_uses_the_default_multiplier(self):
         made, _, _ = finder([segment("Four.")], scores=self.SCORES, demo=DemoModeSwitch(True))
@@ -358,14 +360,55 @@ class SlowScorer(FakeScorer):
 
 
 class TestTheTimingLine:
-    """Each scoring logs, numbers only, for report_delays.py: the kind, the words counted, where it was heard, how long the Scorer took, the ruling."""
+    """Each scoring logs one line, numbers only: the kind, the words counted, where it was heard, how long the Scorer took (report_delays.py
+    reads these), the score (and the multiplied score in demo mode), the bar it was judged against, the ruling and the modes."""
+
+    def line(self, logged, segments=None, **options):
+        made, _, _ = finder(segments or [segment("The dog barks at ghosts.", ends_at=12.5)], **options)
+        found(made)
+        return logged.of(made).infos()[0].split(" s: ", 1)[1]         # what follows the timing
 
     def test_a_scoring_says_where_it_was_heard_and_how_long_it_took(self, logged):
         clock = [500.0]
         made = HingeFinder(FakeTranscriptionPipeline([segment("The dog barks at ghosts.", ends_at=12.5)]), TakeCutter(ListeningSettings()),
                            SlowScorer(clock, 1.75), bar_keeper(), ListeningSettings(), stream_now=lambda: clock[0])
         found(made)
-        assert logged.of(made).infos() == ["scored a speech of 5 words heard at stream 12.5 s in 1.8 s: did not qualify"]
+        assert logged.of(made).infos() == ["scored a speech of 5 words heard at stream 12.5 s in 1.8 s: "
+                                           "score 3.00 against a bar of 1000.00: did not qualify (normal)"]
+
+    def test_a_qualifier_says_its_score_and_the_bar_it_beat(self, logged):
+        sentences = [segment("One.", 10.0), segment("Two.", 20.0), segment("Three.", 30.0), segment("Four.", 40.0)]
+        made, _, _ = finder(sentences, scores={"One.": 2.0, "Two.": 3.0, "Three.": 4.0, "Four.": 6.5})
+        found(made)
+        assert logged.of(made).infos()[-1].endswith("s: score 6.50 against a bar of 4.00: qualified (normal)")
+
+    def test_in_demo_mode_it_says_the_multiplier_and_the_multiplied_score(self, logged):
+        line = self.line(logged, demo=DemoModeSwitch(True), qualifying=QualifyingSettings(typed_lines_score_multiplier=2.0))
+        assert line == "score 3.00 (×2 = 6.00) against a bar of 1000.00: did not qualify (demo)"
+
+    @pytest.mark.parametrize("demo, modes", [(False, "normal; silent"), (True, "demo; silent")])
+    def test_while_silent_mode_is_on_it_says_so(self, logged, demo, modes):
+        line = self.line(logged, demo=DemoModeSwitch(demo), silent=SilentModeSwitch(True))
+        assert line.endswith(f": did not qualify ({modes})")
+
+    def test_with_silent_mode_off_it_says_nothing_of_it(self, logged):
+        assert self.line(logged, silent=SilentModeSwitch(False)).endswith(": did not qualify (normal)")
+
+    @pytest.mark.parametrize("demo, modes", [(False, "normal"), (True, "demo")])
+    def test_an_unscored_sentence_says_none_and_no_multiplied_score(self, logged, demo, modes):
+        line = self.line(logged, [segment("Hello there.")], scored_by=ScoredBy.UNSCORED, scores={"Hello there.": None}, demo=DemoModeSwitch(demo))
+        assert line == f"score none against a bar of 1000.00: no mark ({modes})"
+
+    def test_a_silent_switch_that_cannot_be_asked_counts_as_off_with_a_warning(self, logged):
+        made, _, _ = finder([segment("The dog barks at ghosts.")], silent=BrokenSwitch())
+        found(made)
+        assert logged.of(made).infos()[0].endswith(": did not qualify (normal)")
+        assert logged.of(made).warnings() == ["the silent mode switch could not be asked (RuntimeError); it counts as off"]
+
+    def test_nothing_heard_is_in_the_line(self, logged):
+        made, _, _ = finder([segment("My neighbor keeps a secret cellar.")], demo=DemoModeSwitch(True), silent=SilentModeSwitch(True))
+        found(made)
+        assert not any(word in "\n".join(logged.of(made).lines()) for word in ("neighbor", "secret", "cellar"))
 
     def test_room_tone_that_is_not_scored_logs_nothing(self, logged):
         made, _, _ = finder([segment(ends_at=3.0, room_tone=["(dog barks)"])])

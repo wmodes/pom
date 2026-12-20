@@ -25,6 +25,13 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **Every sentence's score and bar are logged** (2026-12-20, Wes). The 2026-12-18 demo could not be replayed: the journal had every sentence's
+  timing and ruling but the score and bar only for the 16 that printed. The HingeFinder's line for each sentence now carries them, and the
+  modes: `scored a speech of 12 words heard at stream 486.1 s in 1.5 s: score 6.30 (×1.5 = 9.45) against a bar of 7.30: qualified (demo; silent)`.
+  The multiplied score appears in demo mode only; "normal" or "demo" always, "; silent" while silent mode is on; a missing score or bar is
+  "none". The HingeFinder is handed the silent switch for this line only (holding back stays the Conductor's). `report_delays.py` reads the
+  new line unchanged. Numbers only, as before. Tests: each form of the line, nothing heard in it, the delay report, and the wiring.
+
 - **Interactive mode is now demo mode, everywhere** (2026-12-20, Wes). The tile reads "demo mode", it flips through `POST /api/demo`, the
   feed's stat is `demo`, the setting is `[qualifying] demo_mode_at_start` (an old `interactive_mode_at_start` is warned about as unknown), the
   switch is `DemoModeSwitch` in `demo_mode_switch.py`, the HingeFinder's and PrinterBuilder's switch is `demo`, and the log says "demo mode is

@@ -307,6 +307,7 @@ class TestWhereSoundComesFrom:
         first, _ = builder.make_room()
         second, _ = builder.make_room()
         assert first.demo is builder.demo and second.demo is builder.demo
+        assert first.silent is builder.silent and second.silent is builder.silent and builder.conductor.silent is builder.silent
         assert first.qualifying is config.qualifying
 
     @pytest.mark.parametrize("written, expected", [("", False), ("[qualifying]\ndemo_mode_at_start = true\n", True)])

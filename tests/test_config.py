@@ -164,7 +164,7 @@ def test_the_shipped_config_sets_each_logmute_setting(key, text, expected, defau
 TIMING_LINES = ["transcription pipeline: listening begins at stream 0.0 s",
                 "whisper: a round to stream 10.0 s answered in 2.3 s with 1 segment(s)",
                 "whisper: the room-tone pass at stream 15.0 s answered in 2.5 s",
-                "scored a speech of 5 words heard at stream 9.0 s in 1.5 s: qualified",
+                "scored a speech of 5 words heard at stream 9.0 s in 1.5 s: score 6.50 against a bar of 6.00: qualified (normal)",
                 "conductor: the room's hinge heard at stream 9.0 s takes the floor (turn 1)"]
 
 

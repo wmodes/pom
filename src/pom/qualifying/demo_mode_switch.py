@@ -1,9 +1,9 @@
-"""The DemoModeSwitch: whether the room's own words are treated as if typed to the Printer.
+"""The DemoModeSwitch: whether the room's own words get a typed line's head start over the bar.
 
 Demo mode is for a Printer with no keyboard, or a room that wants to talk to it directly. While it is on, every sentence the room
-says is judged the way a typed line is (see TypedLineScorer): its score is multiplied by `[qualifying] typed_lines_score_multiplier`, it is
-held to the same bar with no cooldown (and starts none), and it goes to the bar with `typed_lines_bar_influence`. The HingeFinder asks this
-switch for each sentence; the monitoring site shows it and flips it.
+says gets the head start a typed line gets: its score is multiplied by `[qualifying] typed_lines_score_multiplier` before it meets the bar,
+with no cooldown (and it starts none). The bar still learns its raw score, as from any sentence (see BarKeeper's `rule_demo`). The
+HingeFinder asks this switch for each sentence; the monitoring site shows it and flips it.
 
 Design decisions, and why:
   * IT STARTS WHERE THE CONFIG SAYS, AND REMEMBERS NOTHING. The entry point builds one switch from `[qualifying] demo_mode_at_start`

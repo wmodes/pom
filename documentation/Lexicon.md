@@ -308,9 +308,10 @@ and the *bar* is Qualifying's.
   to its (multiplied) score. A plain number, not limited to 0 to 1. Example:
   `typed_lines_bar_influence` (was: `typed_lines_affect_bar`, on or off)
 - **demo mode**: A switch on the monitoring page. While it is on, everything said in the room (speech and lyrics) is judged as if it
-  had been typed: its score is multiplied by the score multiplier and it meets the bar with the typed lines bar influence, with no cooldown.
+  had been typed: its score is multiplied by the score multiplier before it meets the bar, with no cooldown. The bar learns the raw score, as
+  from any sentence.
   It is a way to talk to the Printer when there is no keyboard. It is off whenever the Printer starts, unless `demo_mode_at_start`
-  says otherwise. Example: `DemoModeSwitch`, `demo_mode_at_start` (was: interactive mode, `InteractiveModeSwitch`, `interactive_mode_at_start`, renamed
+  says otherwise. Example: `DemoModeSwitch`, `demo_mode_at_start`, `rule_demo()` (was: interactive mode, `InteractiveModeSwitch`, `interactive_mode_at_start`, renamed
   2026-12-20)
 - **silent mode**: A switch on the monitoring page, beside demo mode. While it is on, the Printer prints nothing: it still hears,
   scores and keeps its bar as usual, but every hinge (from the room or the keyboard) is held back, shown on the page as held (as the

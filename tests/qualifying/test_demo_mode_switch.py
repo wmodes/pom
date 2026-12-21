@@ -1,4 +1,4 @@
-"""Tests for pom.qualifying.demo_mode_switch: whether the room's words are judged as if typed to the Printer."""
+"""Tests for pom.qualifying.demo_mode_switch: whether the room's words get a typed line's head start over the bar."""
 import threading
 
 import pytest

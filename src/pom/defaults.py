@@ -182,7 +182,8 @@ class QualifyingSettings:
         typed_lines_bar_influence: The same dial for a typed line, above the bar or below it: it goes in as the bar plus this much of the way up
             to its (multiplied) score. Any number, not limited to 0 to 1. A typed line never has a cooldown. (all)
         demo_mode_at_start: Whether demo mode is on when the Printer starts. While it is on, every sentence the room says is
-            judged like a typed line (the two settings above, no cooldown); the monitoring site flips it. (all)
+            judged by its score times `typed_lines_score_multiplier`, with no cooldown, while the bar learns its raw score as usual; the
+            monitoring site flips it. (all)
         silent_mode_at_start: Whether silent mode is on when the Printer starts. While it is on, every hinge (from the room and the keyboard) is
             held back and nothing is printed; hearing, scoring and the bar go on as usual. It wins over demo mode; the monitoring site
             flips it. (all)

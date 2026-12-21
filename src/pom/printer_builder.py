@@ -214,7 +214,7 @@ class PrinterBuilder:
 
     @cached_property
     def demo(self) -> DemoModeSwitch:
-        """Whether the room's words are judged as if typed to the Printer: one switch for every room, flipped from the monitoring site, starting
+        """Whether the room's words get a typed line's head start over the bar: one switch for every room, flipped from the monitoring site, starting
         where `[qualifying] demo_mode_at_start` says."""
         return DemoModeSwitch(self.config.qualifying.demo_mode_at_start, bookkeeper=self.bookkeeper)
 

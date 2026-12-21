@@ -25,6 +25,15 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Changed
 
+- **Demo mode no longer pushes the bar out of reach** (2026-12-21, Wes). In the 2026-12-18 demo the bar climbed from 6.7 to 8.9 in 37 minutes,
+  until 57 sentences in a row did not qualify: a demo sentence went to the bar by `typed_lines_bar_influence` (0.1), close to the bar whatever
+  it scored, so dull talk could not pull it down. Now the multiplied score only judges the sentence and the bar learns the raw one, as with demo
+  mode off (`BarKeeper.rule_demo()`). `typed_lines_bar_influence` is for typed lines only; the multiplier, the missing cooldown, typed
+  lines and normal mode are unchanged. On the live room's hour the bar ends at 6.90 (9.87 before), the same as with demo mode off, and 226
+  sentences qualify (81 before). The replay's `--demo` rows are now off, now, old and A. Tests: the ruling, the bar fed as the usual ruling feeds
+  it, an hour of nothing but good questions, the lock, and the HingeFinder's use of it. Of 17 mutants one survived, and it is
+  equivalent (a `float()` on a score the check has already made a float).
+
 - **Every sentence's score and bar are logged** (2026-12-20, Wes). The 2026-12-18 demo could not be replayed: the journal had every sentence's
   timing and ruling but the score and bar only for the 16 that printed. The HingeFinder's line for each sentence now carries them, and the
   modes: `scored a speech of 12 words heard at stream 486.1 s in 1.5 s: score 6.30 (×1.5 = 9.45) against a bar of 7.30: qualified (demo; silent)`.

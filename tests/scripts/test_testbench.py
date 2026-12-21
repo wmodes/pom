@@ -335,19 +335,19 @@ def test_the_replay_testbench_begins_its_stream_at_zero(tmp_path):
 
 
 def test_the_replay_testbench_replays_demo_mode_each_way(tmp_path):
-    """An hour of a room that scores 4s and 6s, with demo mode on: today's way creeps the bar up, A holds it at the starting bar, and B
-    feeds the bar exactly as demo mode off does while qualifying many more."""
+    """An hour of a room that scores 4s and 6s, with demo mode on: the old way creeps the bar up, A holds it at the starting bar, and
+    what the Printer does now feeds the bar exactly as demo mode off does while qualifying many more."""
     scores = tmp_path / "scores.csv"
     scores.write_text("seconds_into_recording,score\n" + "".join(f"{i * 5},{4 if i % 2 else 6}\n" for i in range(720)), encoding="utf-8")
     result = run("scripts/dev/qualifying/replay_scores_through_bar.py", "--scores", str(scores), "--demo", "--every-minutes", "20")
     assert result.returncode == 0, result.stderr
     rows = {line.split()[0]: line.split()[1:] for line in result.stdout.strip().splitlines()[-4:]}
-    assert list(rows) == ["off", "today", "A", "B"]
+    assert list(rows) == ["off", "now", "old", "A"]
     bars = {way: [float(value) for value in row[2:]] for way, row in rows.items()}         # 0m, 20m, 40m and the end
     qualified = {way: int(row[0]) for way, row in rows.items()}
-    assert bars["today"][-1] > bars["today"][0] + 1.0 and bars["today"] == sorted(bars["today"])
+    assert bars["old"][-1] > bars["old"][0] + 1.0 and bars["old"] == sorted(bars["old"])
     assert bars["A"] == [bars["A"][0]] * len(bars["A"])
-    assert bars["B"] == bars["off"] and qualified["B"] > qualified["off"]
+    assert bars["now"] == bars["off"] and qualified["now"] > qualified["off"]
 
 
 def test_every_script_that_builds_a_bookkeeper_follows_the_projects_strict_and_debug_settings():

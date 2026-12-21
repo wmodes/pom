@@ -13,6 +13,7 @@ parts every way shares:
     to the bar as the bar plus `qualifier_bar_influence` of the way up to the score, so the zinger that fired does not hold the bar up as if it
     were an ordinary score (1 goes in as the score itself, 0 as the bar itself, 0.5 half way between).
     A typed line goes in by the same rule with its own dial (`typed_lines_bar_influence`), whether or not it stood above the bar.
+    In demo mode a sentence is judged by its multiplied score, but goes to the bar by its raw score, as an ordinary sentence does.
   * The cooldown: after a qualifier, a score above the bar is not marked until `cooldown_seconds` have passed since that qualifier (60 to
     begin with; 0 turns it off). It is HELD: it still goes to the bar, and it does not restart the cooldown. A burst of strong
     sentences, such as a run of jokes, gives one qualifier and not six, and the next one comes from the room once the cooldown is over.
@@ -32,6 +33,9 @@ Design decisions, and why:
     dial, `qualifier_bar_influence`, a plain number that is not limited to 0 to 1 (an experiment may want 1.1 or -0.1): the BarKeeper changes
     the score's value on its way in (bar + influence * (score - bar)) and hands it to whichever bar it has, so every bar gets the dial and none
     needs to know about it. Typed lines (`rule_typed`) use the same rule with their own dial.
+  * DEMO MODE CHANGES THE JUDGING, NOT THE BAR (`rule_demo`). Demo mode once ruled as for a typed line, so every sentence went in close to the
+    bar: dull talk could not pull it down, each good question nudged it up, and in the 2026-12-18 demo it climbed until nothing qualified. Fed
+    the raw scores, the bar stays where the room puts it and never climbs past the room's best raw score.
   * The bar is passed in, already built (`bar_keeper_from_settings` builds the one the config chose), so a new way of deciding is a new
     Bar and nothing here changes. There is no default bar: which bars exist, and which is the default, is said once, in the config.
   * This module never reads Config, and it never sees any words, only numbers.
@@ -53,7 +57,7 @@ from pom.bookkeeper.bookkeeper import Bookkeeper
 from pom.defaults import QualifyingSettings
 from pom.qualifying.bar import Bar
 from pom.value_checker import ValueChecker
-from pom.value_rules import any_number
+from pom.value_rules import any_number, at_least
 
 DEBUG = None   # None follows the project debug flag; True/False overrides it for this module
 
@@ -208,4 +212,31 @@ class BarKeeper:
             self.counted += 1
             ruling = Ruling.QUALIFIED if qualified else Ruling.DID_NOT_QUALIFY
             self.logger.debug("direct score %s: bar %s", ruling.value, "none" if level is None else f"{level:.3f}")
+            return ruling
+
+    def rule_demo(self, score: Optional[float], now: float, multiplier: float) -> Ruling:
+        """Judges a sentence heard in the room while demo mode is on: by its multiplied score, while the bar learns its raw score.
+
+        It is QUALIFIED if `score` times `multiplier` is above the bar, and DID_NOT_QUALIFY if not; no cooldown applies to it, and it starts
+        none. The raw score then goes to the bar exactly as `rule` would send it: as it is, or, if it stood above the bar without the
+        multiplier, as the bar plus `qualifier_bar_influence` of the way up to it.
+
+        A score that is missing or not a number, or one the bar ignores, is NO_MARK. A `multiplier` that is not a number is the
+        config's `typed_lines_score_multiplier`, and one below 0 is 0, each with a warning.
+        """
+        score, now = self.check.score(score, method="rule_demo"), self.check.stream_time(now, method="rule_demo", argument="now")
+        multiplier = self.check(multiplier, at_least(0.0), fallback_value=self.qualifying.typed_lines_score_multiplier, method="rule_demo",
+                                argument="multiplier")
+        with self._held("rule_demo") as got:
+            if not got or score is None or self._bar.ignores(score):
+                return Ruling.NO_MARK
+            now = self._steady(now)
+            level = self._bar.level_at(now)
+            qualified = level is not None and score * multiplier > level
+            above = level is not None and score > level
+            self._bar.add(self._value_for_bar(score, level, self.qualifying.qualifier_bar_influence) if above else float(score), now)
+            self._last_time = now
+            self.counted += 1
+            ruling = Ruling.QUALIFIED if qualified else Ruling.DID_NOT_QUALIFY
+            self.logger.debug("demo score %s: bar %s", ruling.value, "none" if level is None else f"{level:.3f}")
             return ruling

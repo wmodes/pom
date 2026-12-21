@@ -204,7 +204,7 @@ class BrokenSwitch:
 
 
 class TestDemoMode:
-    """While the switch is on, each sentence is judged as a typed line is: the typed lines' multiplier and bar influence, no cooldown."""
+    """While the switch is on, each sentence is judged by its score times the typed lines' multiplier, with no cooldown; the bar learns the raw score."""
     QUIETS = [segment("One.", 10.0), segment("Two.", 20.0), segment("Three.", 30.0)]
     SCORES = {"One.": QUIET, "Two.": QUIET, "Three.": QUIET, "Four.": LOUD, "Five.": LOUD + 0.5, "Six.": QUIET}
 
@@ -251,11 +251,19 @@ class TestDemoMode:
                             qualifying=QualifyingSettings(typed_lines_score_multiplier=2.0), on_each=lambda _, number: switch.turn(number == 1))
         assert [s.score for s in found(made)] == [LOUD, (LOUD + 0.5) * 2.0]
 
-    @pytest.mark.parametrize("influence, next_bar", [(0.0, QUIET), (1.0, LOUD)])
-    def test_it_goes_to_the_bar_by_the_typed_lines_bar_influence(self, influence, next_bar):
-        sentences = self.scored(self.QUIETS + [segment("Four.", 40.0), segment("Six.", 50.0)], on_from=3, typed_lines_score_multiplier=1.0,
-                                typed_lines_bar_influence=influence)
-        assert sentences[-1].bar == pytest.approx(next_bar)
+    @pytest.mark.parametrize("typed_influence", [0.0, 1.0])
+    def test_the_bar_learns_the_raw_scores_as_with_demo_mode_off(self, typed_influence):
+        """Whatever the multiplier and the typed lines' own influence, the bar at each sentence is the one demo mode off gives."""
+        room = self.QUIETS + [segment("Four.", 40.0), segment("Six.", 50.0), segment("Five.", 60.0), segment("One.", 70.0)]
+        settings = dict(typed_lines_score_multiplier=1.5, typed_lines_bar_influence=typed_influence)
+        on, off = self.scored(room, **settings), self.scored(room, on=False, **settings)
+        assert [a.bar for a in on] == [a.bar for a in off] and on[-1].bar > QUIET
+
+    def test_a_score_over_the_bar_only_with_the_multiplier_is_a_hinge(self):
+        scores = dict(self.SCORES, **{"Four.": QUIET * 0.8})
+        made, _, _ = finder(self.QUIETS + [segment("Four.", 40.0)], scores=scores, demo=DemoModeSwitch(True),
+                            qualifying=QualifyingSettings(typed_lines_score_multiplier=1.5))
+        assert found(made)[-1].ruling is Ruling.QUALIFIED
 
     def test_an_unscored_sentence_is_still_ignored(self):
         made, _, _ = finder([segment("Hello there.")], scored_by=ScoredBy.UNSCORED, scores={"Hello there.": None},

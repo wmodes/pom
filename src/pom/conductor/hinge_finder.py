@@ -28,9 +28,9 @@ Design decisions, and why:
         scored a speech of 12 words heard at stream 486.1 s in 1.5 s: score 6.30 (×1.5 = 9.45) against a bar of 7.30: qualified (demo; silent)
     A score or bar that is missing is "none". The silent switch is asked only for this line; holding back is the Conductor's.
   * Every part is passed in, already built (the entry point takes their settings from Config); this module never reads Config.
-  * DEMO MODE. While the DemoModeSwitch it is handed is on, each sentence is judged the way a typed line is: its score is
-    multiplied by `[qualifying] typed_lines_score_multiplier` and ruled by the BarKeeper's `rule_typed` with `typed_lines_bar_influence`
-    (the same bar, no cooldown, and none started). The Attempt carries the multiplied score, as a typed line's does, and keeps its own
+  * DEMO MODE. While the DemoModeSwitch it is handed is on, each sentence is ruled by the BarKeeper's `rule_demo`: its score multiplied by
+    `[qualifying] typed_lines_score_multiplier` is what meets the bar (no cooldown, and none started), and its raw score is what the bar
+    learns, as from any sentence, so the bar stays with the room. The Attempt carries the multiplied score, as a typed line's does, and keeps its own
     kind (speech or lyrics). The log line for the scoring says "demo" and the multiplied score. Without a switch, or with it off, nothing changes.
   * Pausing while the oracle writes and the typewriter prints is the Conductor's job: it calls the TranscriptionPipeline's `pause()`
     when a turn begins and `skip_ahead()` when it ends. The consumer keeps taking from `find()` the whole time, and while the
@@ -78,7 +78,7 @@ class HingeFinder:
             stream_now: The stream time now (the Printer's Timekeeper's `now`): the fallback value for a take's time that is not a number,
                 and the clock that times each scoring for the log. None (a test or a tool) gives a Timekeeper of its own, which runs on real
                 seconds from now.
-            qualifying: The `[qualifying]` section: `typed_lines_score_multiplier` and `typed_lines_bar_influence`, used while demo mode is
+            qualifying: The `[qualifying]` section: `typed_lines_score_multiplier`, used while demo mode is
                 on. None (a test or a tool) gives the defaults.
             demo: The DemoModeSwitch (anything with `on`), asked about each sentence. None means demo mode is never on.
             silent: The SilentModeSwitch (anything with `on`), asked about each sentence for the log line only. None means never silent.
@@ -125,9 +125,9 @@ class HingeFinder:
         raw = score = self.check.score(result.score, method="find")
         demo = self._on(self.demo, "demo mode")
         multiplier = self.qualifying.typed_lines_score_multiplier
-        if demo:                    # judged as if typed to the Printer: the typed lines' bump and ruling, no cooldown
-            score = None if score is None else score * multiplier
-            ruling = self._bar_keeper.rule_typed(score, now, bar_influence=self.qualifying.typed_lines_bar_influence)
+        if demo:                    # judged by the multiplied score, with no cooldown; the bar learns the raw one
+            score = None if raw is None else raw * multiplier
+            ruling = self._bar_keeper.rule_demo(raw, now, multiplier=multiplier)
         else:
             ruling = self._bar_keeper.rule(score, now)
         boosted = f" (×{multiplier:g} = {_two_places(score)})" if demo and raw is not None else ""

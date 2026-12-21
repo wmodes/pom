@@ -203,9 +203,10 @@ typed_lines_score_multiplier = 1.5
 # or below it, goes in as the bar plus this much of the way up to its (multiplied) score. A plain number, not limited to 0 to 1.
 typed_lines_bar_influence = 0.1
 
-# Demo mode: while it is on, everything the room says is treated as if it were typed to the Printer. Each sentence (speech and
-# lyrics) has its score multiplied by typed_lines_score_multiplier, goes to the bar by typed_lines_bar_influence, and has no cooldown (and
-# starts none), so a room talking to the Printer gets answers one after another. The monitoring site has a tile that turns it on and off;
+# Demo mode: while it is on, everything the room says gets the head start a typed line gets. Each sentence (speech and lyrics) has its
+# score multiplied by typed_lines_score_multiplier before it meets the bar, and has no cooldown (and starts none), so a room talking to the
+# Printer gets answers one after another. The bar learns the score without the multiplier, as from any sentence, so it stays where the room
+# puts it however long demo mode is on (typed_lines_bar_influence is for typed lines only). The monitoring site has a tile that turns it on and off;
 # this says only where it starts each time the Printer starts, so a restart puts it back here. true starts it on; false (as shipped) off.
 demo_mode_at_start = false
 

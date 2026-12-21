@@ -538,6 +538,90 @@ class TestRuleTyped:
         assert bar.asked == [8.0]
 
 
+class TestRuleDemo:
+    """A sentence heard in demo mode: judged by its multiplied score with no cooldown, while the bar learns its raw score as from any sentence."""
+
+    @pytest.mark.parametrize("score, ruling", [(4.1, Ruling.QUALIFIED), (4.0, Ruling.DID_NOT_QUALIFY), (3.0, Ruling.DID_NOT_QUALIFY)])
+    def test_the_multiplied_score_is_what_meets_the_bar(self, score, ruling):
+        t, _ = bar_keeper(level=6.0)
+        assert t.rule_demo(score, 1.0, multiplier=1.5) is ruling
+
+    @pytest.mark.parametrize("score", [1.0, 4.5, 6.0, 9.0])
+    def test_the_bar_is_fed_exactly_what_the_usual_ruling_feeds_it(self, score):
+        """Far below the bar, over it only when multiplied, at it, and over it without help."""
+        demo, demo_bar = bar_keeper(level=6.0, qualifier_bar_influence=0.75)
+        usual, usual_bar = bar_keeper(level=6.0, qualifier_bar_influence=0.75)
+        demo.rule_demo(score, 1.0, multiplier=1.5)
+        usual.rule(score, 1.0)
+        assert demo_bar.added == usual_bar.added and demo.counted == usual.counted == 1
+
+    def test_a_score_over_the_bar_without_the_multiplier_goes_in_by_the_qualifier_influence(self):
+        t, bar = bar_keeper(level=5.0, qualifier_bar_influence=0.5, typed_lines_bar_influence=0.1)
+        t.rule_demo(9.0, 1.0, multiplier=1.5)
+        assert bar.added == [(7.0, 1.0)]
+
+    def test_with_no_bar_nothing_qualifies_and_the_raw_score_goes_in(self):
+        t, bar = bar_keeper(level=None)
+        assert t.rule_demo(9, 1.0, multiplier=1.5) is Ruling.DID_NOT_QUALIFY
+        assert bar.added == [(9.0, 1.0)] and isinstance(bar.added[0][0], float)
+
+    def test_it_has_no_cooldown_and_starts_none(self):
+        t, _ = bar_keeper(level=5.0, cooldown=60)
+        assert [t.rule_demo(9.0, now, multiplier=1.5) for now in (1.0, 2.0)] == [Ruling.QUALIFIED] * 2
+        assert t.rule(9.0, 3.0) is Ruling.QUALIFIED                       # the room's own first qualifier, not held
+        assert t.rule_demo(9.0, 4.0, multiplier=1.5) is Ruling.QUALIFIED  # nor does the room's cooldown hold a demo sentence
+
+    @pytest.mark.parametrize("score", [None, "9", True, float("nan"), float("inf")])
+    def test_a_score_that_is_not_a_number_is_ignored(self, score):
+        t, bar = bar_keeper(level=5.0)
+        assert t.rule_demo(score, 1.0, multiplier=1.5) is Ruling.NO_MARK and bar.added == [] and t.counted == 0
+
+    def test_a_score_the_bar_ignores_is_ignored(self):
+        t, bar = bar_keeper(level=5.0, ignored=(9.0,))
+        assert t.rule_demo(9.0, 1.0, multiplier=1.5) is Ruling.NO_MARK and bar.added == []
+
+    @pytest.mark.parametrize("now", [None, "1", float("nan")])
+    def test_a_time_that_is_not_a_number_is_the_stream_time_now(self, now):
+        t, bar = bar_keeper(level=5.0, stream_now=lambda: 30.0)
+        t.rule_demo(1.0, now, multiplier=1.5)
+        assert bar.added == [(1.0, 30.0)]
+
+    def test_a_multiplier_below_0_is_0_with_a_warning(self, logged):
+        t, bar = bar_keeper(level=-1.0)
+        assert t.rule_demo(3.0, 1.0, multiplier=-1.0) is Ruling.QUALIFIED             # 3 x 0 is over -1; 3 x -1 is not
+        assert len(logged.of(t).warnings()) == 1 and "multiplier" in logged.of(t).warnings()[0]
+
+    @pytest.mark.parametrize("bad", ["lots", None, float("nan")])
+    def test_a_multiplier_that_is_not_a_number_is_the_configs_with_a_warning(self, logged, bad):
+        t, _ = bar_keeper(level=5.0, typed_lines_score_multiplier=2.0)
+        assert t.rule_demo(3.0, 1.0, multiplier=bad) is Ruling.QUALIFIED              # 3 x 2 is over 5
+        assert len(logged.of(t).warnings()) == 1 and "multiplier" in logged.of(t).warnings()[0]
+
+    def test_a_multiplier_of_zero_is_taken_as_it_is(self, logged):
+        t, _ = bar_keeper(level=5.0)
+        assert t.rule_demo(9.0, 1.0, multiplier=0) is Ruling.DID_NOT_QUALIFY and logged.of(t).warnings() == []
+
+    def test_time_never_runs_backwards_and_a_demo_sentence_moves_it_forward(self):
+        t, bar = bar_keeper(level=5.0)
+        t.rule_demo(1.0, 10.0, multiplier=1.5)
+        t.rule_demo(1.0, 4.0, multiplier=1.5)
+        assert bar.asked == [10.0, 10.0] and bar.added == [(1.0, 10.0), (1.0, 10.0)]
+
+    def test_an_hour_of_nothing_but_good_questions_does_not_lock_the_printer_up(self):
+        """What went wrong in the 2026-12-18 demo: ruled as typed lines the bar climbs out of a good question's reach; ruled this way it does not."""
+        settings = QualifyingSettings(algorithm="decaying_quantile", typed_lines_bar_influence=0.1)
+        rng = random.Random(18)
+        questions = [(20.0 * n, rng.uniform(5.5, 8.5)) for n in range(180)]
+        now_way = BarKeeper(TickingDecayingQuantileBar(settings, 0.0), settings)
+        old_way = BarKeeper(TickingDecayingQuantileBar(settings, 0.0), settings)
+        for now, score in questions:
+            now_way.rule_demo(score, now, multiplier=1.5)
+            old_way.rule_typed(score * 1.5, now, bar_influence=0.1)
+        assert now_way.bar_at(3600.0) <= 8.5 < 6.0 * 1.5 < old_way.bar_at(3600.0)
+        assert now_way.rule_demo(6.0, 3600.0, multiplier=1.5) is Ruling.QUALIFIED
+        assert old_way.rule_typed(6.0 * 1.5, 3600.0, bar_influence=0.1) is Ruling.DID_NOT_QUALIFY
+
+
 class LurchingBar(FakeBar):
     """A bar that notices when two threads are inside it at once, and stays inside long enough for the other one to arrive."""
 
@@ -568,11 +652,11 @@ class LurchingBar(FakeBar):
 class TestTwoThreads:
     """The room's thread and the keyboard's thread share one BarKeeper: its calls must not overlap."""
 
-    def test_the_calls_of_three_threads_never_overlap_inside_the_bar(self):
+    def test_the_calls_of_four_threads_never_overlap_inside_the_bar(self):
         bar = LurchingBar()
         t = BarKeeper(bar, QualifyingSettings(cooldown_seconds=0))
         calls = [lambda i: t.rule(7.0, float(i)), lambda i: t.rule_typed(7.0, float(i), bar_influence=1.0),
-                 lambda i: (t.bar_at(float(i)), t.window_size_at(float(i)))]
+                 lambda i: t.rule_demo(7.0, float(i), multiplier=1.5), lambda i: (t.bar_at(float(i)), t.window_size_at(float(i)))]
         threads = [threading.Thread(target=lambda call=call: [call(i) for i in range(20)]) for call in calls]
         for thread in threads:
             thread.start()
@@ -616,6 +700,11 @@ class TestAStuckLock:
     def test_rule_typed_gives_no_mark_and_leaves_the_bar_alone(self, stuck):
         t, bar = stuck
         assert t.rule_typed(9.0, 1.0, bar_influence=1.0) is Ruling.NO_MARK
+        assert bar.added == [] and t.counted == 0
+
+    def test_rule_demo_gives_no_mark_and_leaves_the_bar_alone(self, stuck):
+        t, bar = stuck
+        assert t.rule_demo(9.0, 1.0, multiplier=1.5) is Ruling.NO_MARK
         assert bar.added == [] and t.counted == 0
 
     def test_the_questions_answer_with_nothing(self, stuck):

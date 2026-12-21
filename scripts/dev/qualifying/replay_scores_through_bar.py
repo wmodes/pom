@@ -20,11 +20,11 @@ Usage:
 With `--demo`, every score is judged as demo mode judges it (times `typed_lines_score_multiplier`, no cooldown), and the bar is fed
 in one of several ways, one row each, with the bar printed every `--every-minutes` (10) minutes so a creep shows:
   * off:   demo mode off, the usual `rule()`, for comparison.
-  * today: what the Printer does now: `rule_typed()` with the config's `typed_lines_bar_influence`, so each score goes into the bar as
-           the bar plus that much of the way up to the multiplied score.
+  * now:   what the Printer does (called B when it was chosen, 2026-12-21): `rule_demo()`, so the multiplied score is compared with the
+           bar and the bar is fed the raw score, as if demo mode were off.
+  * old:   what it did until then: `rule_typed()` with the config's `typed_lines_bar_influence`, so each score goes into the bar as
+           the bar plus that much of the way up to the multiplied score, and the bar creeps up.
   * A:     the same with an influence of 0, so each score goes into the bar as the bar itself.
-  * B:     the multiplied score is compared with the bar, but the bar is fed the raw score by the usual `rule()`, as if demo mode
-           were off. The Printer has no such way yet: it is put together here from the BarKeeper's public `bar_at()` and `rule()`.
 It counts qualifiers, not prints: on the Printer a qualifier that comes while a portent is being written or printed is dropped.
 """
 import argparse
@@ -81,7 +81,7 @@ def replay(settings, pairs: list, offset_seconds: float, silence_minutes: tuple 
             "after": after}
 
 
-DEMO_WAYS = ("off", "today", "A", "B")
+DEMO_WAYS = ("off", "now", "old", "A")
 
 
 def replay_demo(settings, pairs: list, offset_seconds: float, way: str, every_minutes: float) -> dict:
@@ -89,7 +89,7 @@ def replay_demo(settings, pairs: list, offset_seconds: float, way: str, every_mi
     docstring); how many qualified, how often an hour, and the bar every `every_minutes` minutes from the first score, and at the end."""
     keeper = bar_keeper_from_settings(settings, STREAM_STARTED_AT)
     multiplier = settings.typed_lines_score_multiplier
-    influence = {"today": settings.typed_lines_bar_influence, "A": 0.0}.get(way)
+    influence = {"old": settings.typed_lines_bar_influence, "A": 0.0}.get(way)
     qualified, marks, next_mark = 0, [], pairs[0][0]
     for seconds, score in pairs:
         now = seconds + offset_seconds
@@ -98,10 +98,8 @@ def replay_demo(settings, pairs: list, offset_seconds: float, way: str, every_mi
             next_mark += every_minutes * 60.0
         if way == "off":
             ruling = keeper.rule(score, now)
-        elif way == "B":
-            level = keeper.bar_at(now)
-            ruling = Ruling.QUALIFIED if level is not None and score * multiplier > level else Ruling.DID_NOT_QUALIFY
-            keeper.rule(score, now)                    # fed as if demo mode were off; its own ruling (and cooldown) is not used
+        elif way == "now":
+            ruling = keeper.rule_demo(score, now, multiplier=multiplier)
         else:
             ruling = keeper.rule_typed(score * multiplier, now, bar_influence=influence)
         qualified += ruling is Ruling.QUALIFIED
@@ -113,7 +111,7 @@ def replay_demo(settings, pairs: list, offset_seconds: float, way: str, every_mi
 def print_demo(base, pairs: list, offset: float, every_minutes: float) -> None:
     """Prints one row for each way of feeding the bar in demo mode."""
     print(f"demo mode on throughout: scores times {base.typed_lines_score_multiplier:g}, no cooldown; "
-          f"'today' feeds the bar with influence {base.typed_lines_bar_influence:g}")
+          f"'old' feeds the bar with influence {base.typed_lines_bar_influence:g}")
     results = {way: replay_demo(base, pairs, offset, way, every_minutes) for way in DEMO_WAYS}
     count = max(len(r["marks"]) for r in results.values())
     print(f"{'way':>5}  {'qualified':>9}  {'per hour':>8}  " + "  ".join(f"{'%gm' % (n * every_minutes):>5}" for n in range(count)) + f"  {'end':>5}")

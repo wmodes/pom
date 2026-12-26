@@ -60,6 +60,8 @@ EXEMPLARS = [
     Passage("horoscope-demo#00002", "horoscope-demo", "horoscope", "With the Moon in the house of letters, an answer arrives sealed.", 12),
     Passage("aphorism-demo#00003", "aphorism-demo", "wisdom", "What is not yours is another man's weather; let him look to it.", 13),
 ]
+KINDS = ["speech", "typed", "speech", "lyrics"]     # where each invented hinge came from: the turn page's "Came from" row
+
 PORTENTS = [
     "A letter will come under the door, and you will not open it. This is the correct decision.",
     "The river forgets its name each evening and is pleased to be asked again.",
@@ -72,7 +74,7 @@ def fake_turn(history: TurnHistory, rng: random.Random, n: int) -> None:
     exemplars = tuple(rng.sample(EXEMPLARS, 1))
     portent = None if n % 4 == 3 else Portent(rng.choice(PORTENTS), exemplars, rng.uniform(0.4, 38.0), n % 5 == 4)
     history.add(HINGES[n % len(HINGES)], round(rng.uniform(6.5, 9.0), 2), round(rng.uniform(6.0, 7.5), 2), rng.randint(60, 300),
-                float(n * 190), portent)
+                float(n * 190), portent, kind=KINDS[n % len(KINDS)])
 
 
 class InventedRoom:
@@ -114,7 +116,7 @@ class InventedRoom:
             self.notebook.add(score, bar, at, qualified, text)
             if qualified:
                 self.history.add(text, round(score, 2), round(bar, 2) if bar is not None else None,
-                                 self.keeper.window_size_at(at), at, None)
+                                 self.keeper.window_size_at(at), at, None, kind=KINDS[self._turns % len(KINDS)])
                 self._turns += 1
             gap = self.rng.uniform(15.0, 70.0)
             if self.rng.random() < 0.04:                       # fairly often the room goes quiet for a good while

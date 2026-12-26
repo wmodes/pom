@@ -706,6 +706,25 @@ class TestTheDetailPage:
         assert "<td>Heard</td><td>2 h 05 min ago</td>" in page
         assert "into the listening" not in page and "62 min 05 s" not in page
 
+    @pytest.mark.parametrize("kind, shown", [("typed", "the keyboard"), ("speech", "the room: speech"), ("lyrics", "the room: lyrics"),
+                                             ("room_tone", "the room: room tone"), ("humming", "humming"), (None, "unknown")])
+    def test_it_says_where_the_hinge_came_from(self, kind, shown):
+        _, history, client, _ = make()
+        record = add(history, kind=kind)
+        assert f"<td>Came from</td><td>{shown}</td>" in get(client, f"/turn/{record.id}").get_data(as_text=True)
+
+    def test_where_it_came_from_sits_after_the_score_and_bar_and_before_heard(self):
+        _, history, client, _ = make()
+        page = get(client, f"/turn/{add(history, kind='typed').id}").get_data(as_text=True)
+        rows = [page.index(f"<td>{label}</td>") for label in ("Score", "Bar it had to beat", "Scores in the window", "Came from", "Heard")]
+        assert rows == sorted(rows)
+
+    def test_the_feed_says_where_each_hinge_came_from(self):
+        _, history, client, _ = make()
+        add(history, kind="speech")
+        add(history, kind="typed")
+        assert [turn["kind"] for turn in get(client, "/api/turns").get_json()["turns"]] == ["typed", "speech"]
+
     def test_a_portent_cut_off_is_marked(self):
         _, history, client, _ = make()
         record = add(history, portent=portent(cut_off=True))

@@ -16,7 +16,7 @@ Design decisions, and why:
     takes one lock, and `recent()` returns a copy.
   * Nothing here may stop the oracle (see pom/__init__.py). Every value handed to `add` is checked by the history's ValueChecker (Design
     Audit 04 item 3), with a warning for a bad one: a `heard_at` below 0 is 0 and one that is not a number is the stream time now
-    (`stream_now`); a bar that is not a number is None (no bar yet); a window size that is not a whole number of at least 0 is 0; a
+    (`stream_now`); a bar that is not a number is None (no bar yet); a kind that is not a word is None (not said); a window size that is not a whole number of at least 0 is 0; a
     score below 0 is 0. A record that cannot be made (a blank hinge, a score that is not a number) is a warning without its text and
     `add` returns None. `strict=True` raises TurnHistoryError instead, for tests and dev tools.
   * The clock is injected (`clock`, seconds since the epoch), so tests need not wait. A record is stamped with the
@@ -61,6 +61,8 @@ class TurnRecord:
         window_size: How many scores the window held when it arrived.
         portent: What the oracle wrote and was shown, or None if no portent could be had.
         outcome: How the turn ended ("printed", "too late to print" and so on: a short label), or None while it is still going.
+        kind: Where the hinge came from, as the attempt's kind says it ("speech", "lyrics", "room_tone", or "typed" for the keyboard), or
+            None if it was not said.
     """
     id: int
     at: float
@@ -71,6 +73,7 @@ class TurnRecord:
     window_size: int
     portent: Optional[Portent]
     outcome: Optional[str] = None
+    kind: Optional[str] = None
 
 
 class TurnHistory:
@@ -113,8 +116,11 @@ class TurnHistory:
         return self.monitor.history_seconds
 
     def add(self, hinge: str, score: float, bar: Optional[float], window_size: int, heard_at: float,
-            portent: Optional[Portent] = None) -> Optional[TurnRecord]:
-        """Records a turn and returns its record, or None if it could not be made (the log says why)."""
+            portent: Optional[Portent] = None, kind: Optional[str] = None) -> Optional[TurnRecord]:
+        """Records a turn and returns its record, or None if it could not be made (the log says why).
+
+        `kind` is where the hinge came from (the attempt's kind); one that is not a word is None (not said), with a warning.
+        """
         if not (isinstance(hinge, str) and hinge.strip()):
             self.logger.warning("a turn was given without a hinge, so it was not recorded")
             return None
@@ -125,9 +131,14 @@ class TurnHistory:
         heard_at = self.check.stream_time(heard_at, method="add", argument="heard_at")
         bar = self.check.bar(bar, method="add")
         window_size = self.check.count(window_size, method="add", argument="window_size")
+        if kind is not None and not (isinstance(kind, str) and kind.strip()):
+            self.logger.warning("TurnHistory.add was given a kind that is not a word (%s), so the turn says nothing of where it came from",
+                                type(kind).__name__)
+            kind = None
         keep_from = self._keep_from()                       # asked for outside the lock: the function belongs to another object
         with self._lock:
-            record = TurnRecord(self._next_id, self._clock(), heard_at, hinge.strip(), score, bar, window_size, portent)
+            record = TurnRecord(self._next_id, self._clock(), heard_at, hinge.strip(), score, bar, window_size, portent,
+                                kind=kind.strip() if kind is not None else None)
             self._next_id += 1
             self.total_added += 1
             self._records.append(record)

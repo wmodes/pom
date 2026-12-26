@@ -214,7 +214,8 @@ class TurnTaker:
         """Adds the turn to the history now, before any printing, so the monitoring site shows it. None if there is no history."""
         if self._history is None:
             return None
-        return self._history.add(attempt.text, attempt.score, attempt.bar, attempt.window_size, attempt.heard_at, portent)
+        return self._history.add(attempt.text, attempt.score, attempt.bar, attempt.window_size, attempt.heard_at, portent,
+                                 kind=getattr(attempt, "kind", None))
 
     # --- Printing -------------------------------------------------------------------
 

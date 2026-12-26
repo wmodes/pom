@@ -123,6 +123,17 @@ def _clock_time(epoch: float) -> str:
     return time.strftime("%H:%M:%S", time.localtime(epoch))
 
 
+# Where a turn's hinge came from, in the turn page's words, by the attempt's kind. A kind not here shows as its own word.
+_CAME_FROM = {"typed": "the keyboard", "speech": "the room: speech", "lyrics": "the room: lyrics", "room_tone": "the room: room tone"}
+
+
+def _came_from(kind: Optional[str]) -> str:
+    """Where a turn's hinge came from, for its page: 'the keyboard', 'the room: speech' and so on; 'unknown' if the turn did not say."""
+    if kind is None:
+        return "unknown"
+    return _CAME_FROM.get(kind, kind)
+
+
 def _snippet(text: str, chars: int) -> str:
     """The first `chars` characters of a hinge for the list, with an ellipsis if it was cut."""
     return text if len(text) <= chars else text[:chars].rstrip() + "…"
@@ -289,6 +300,7 @@ _DETAIL = """<!doctype html>
 <tr><td>Score</td><td>{{ score }}</td></tr>
 <tr><td>Bar it had to beat</td><td>{{ bar }}</td></tr>
 <tr><td>Scores in the window</td><td>{{ r.window_size }}</td></tr>
+<tr><td>Came from</td><td>{{ came_from }}</td></tr>
 <tr><td>Heard</td><td>{{ ago }}</td></tr>
 {% if rule %}<tr><td>Bar type</td><td>{{ rule }}</td></tr>{% endif %}
 </tbody></table>
@@ -571,7 +583,7 @@ class MonitorSite:
             return render_template_string(
                 _DETAIL, style=_STYLE, theme_head=_THEME_HEAD, theme_button=_THEME_BUTTON, r=record, newer=newer, older=older, rule=rule, time=_clock_time(record.at), ago=_ago(self._clock() - record.at),
                 hinge=self._hinge_text(record, short=False), score=f"{record.score:.2f}", bar=self._bar_text(record),
-                portent=portent,
+                came_from=_came_from(record.kind), portent=portent,
                 seconds=f"{portent.seconds:.1f}" if portent is not None else "")
 
         @app.get("/api/turns")
@@ -582,7 +594,7 @@ class MonitorSite:
             turns = []
             for record in records:
                 item = {"id": record.id, "at": record.at, "ago": _ago(now - record.at), "heard_at": record.heard_at,
-                        "score": record.score, "bar": record.bar, "window_size": record.window_size,
+                        "score": record.score, "bar": record.bar, "window_size": record.window_size, "kind": record.kind,
                         "has_portent": record.portent is not None}
                 if self.monitor.show_attempt_text:
                     item["hinge"] = record.hinge

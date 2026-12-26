@@ -34,8 +34,8 @@ class Clock:
         self.now += seconds
 
 
-def attempt(text=SECRET_HINGE, score=7.5, bar=6.8):
-    return Attempt(text, "speech", score, ScoredBy.MODEL, Ruling.QUALIFIED, 300.0, bar, 120, 50)
+def attempt(text=SECRET_HINGE, score=7.5, bar=6.8, kind="speech"):
+    return Attempt(text, kind, score, ScoredBy.MODEL, Ruling.QUALIFIED, 300.0, bar, 120, 50)
 
 
 def portent(text=SECRET_PORTENT):
@@ -124,6 +124,12 @@ class TestAGoodTurn:
         record = rig.history.get(result.record_id)
         assert record.hinge == SECRET_HINGE and record.portent.text == SECRET_PORTENT and record.outcome == "printed"
         assert (record.score, record.bar, record.window_size, record.heard_at) == (7.5, 6.8, 120, 300.0)
+
+    @pytest.mark.parametrize("kind", ["speech", "typed"])
+    def test_the_history_knows_where_the_hinge_came_from(self, kind):
+        rig = build()
+        result = take(rig, attempt(kind=kind))
+        assert rig.history.get(result.record_id).kind == kind
 
     def test_the_record_exists_before_the_typing_begins(self):
         seen = {}

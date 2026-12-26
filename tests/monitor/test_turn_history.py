@@ -122,6 +122,28 @@ class TestRecording:
         h = history()
         assert add(h, bar=None).bar is None and logged.of(h).ok()
 
+    @pytest.mark.parametrize("kind", ["typed", "speech", "lyrics", "room_tone"])
+    def test_where_the_hinge_came_from_is_kept_quietly(self, kind, logged):
+        h = history()
+        assert add(h, kind=kind).kind == kind and logged.of(h).ok()
+
+    def test_a_kind_is_kept_without_the_spaces_round_it(self):
+        assert add(history(), kind="  typed ").kind == "typed"
+
+    def test_no_kind_is_in_spec_and_quiet(self, logged):
+        h = history()
+        assert add(h).kind is None and add(h, kind=None).kind is None and logged.of(h).ok()
+
+    @pytest.mark.parametrize("kind", ["", "   ", 3, b"typed", ["typed"]])
+    def test_a_kind_that_is_not_a_word_is_not_said_and_warns(self, kind, logged):
+        h = history()
+        record = add(h, kind=kind)
+        assert record is not None and record.kind is None and len(logged.of(h).warnings()) == 1
+
+    def test_a_kind_that_is_not_a_word_raises_in_strict_mode(self):
+        with pytest.raises(TurnHistoryError):
+            add(history(strict=True), kind=3)
+
     def test_a_score_is_stored_as_a_float(self):
         assert isinstance(add(history(), score=7).score, float)
 

@@ -9,6 +9,13 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **A turn's page says where its hinge came from** (2026-12-26, Wes). A "Came from" row after "Scores in the window": "the keyboard",
+  "the room: speech", "the room: lyrics" or "the room: room tone" ("unknown" if the turn did not say). The 2026-12-24 garbage hinges came in
+  on the typewriter's cable, and nothing on their pages said so: the turn record never kept the attempt's kind. Now `TurnRecord.kind` holds
+  it, `TurnHistory.add(..., kind=)` takes it (one that is not a word is None, with a warning), the TurnTaker passes the attempt's, and
+  `/api/turns` gives it. `serve_fake_turns.py` gives its invented turns sources. Tests: the history, the page, the feed and the TurnTaker;
+  12 mutants, all killed.
+
 - **The bar replay can replay interactive mode** (2026-12-20, Wes). `replay_scores_through_bar.py --interactive` judges every score as
   interactive mode does and feeds the bar four ways, printing the bar every `--every-minutes` (10): off, today (`typed_lines_bar_influence`),
   A (influence 0) and B (judged boosted, the bar fed the raw score by the usual rule). On the live room's hour, today's way climbs the bar

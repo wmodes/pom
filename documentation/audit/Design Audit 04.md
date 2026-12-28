@@ -412,7 +412,8 @@ item 15, and 01 to 03 are records now.
   - [ ] **14.13 The boot slip guesses when the hearing stops** (D4.4). The slip takes the floor straight from the FloorKeeper and waits
     `check_seconds + 1.0` (`printer_builder.py:343`), a hidden guess at when the Conductor will pause the hearing. If the guess is
     short, the Printer hears its own typing. A hinge's turn pauses the hearing at once.
-  - [ ] **14.14 Hidden values that change behaviour, against the config rule** (H27, D6.1 to D6.4). Still in the code:
+  - [ ] **14.14 Hidden values that change behaviour, against the config rule** (H27, D6.1 to D6.4). **Now part of item 16**, which
+    lists these and every other one found on 2026-12-28; work them there. Still in the code:
     - timings: the KeyboardWatcher's poll and error pause; the TurnTaker's `BEAT_SECONDS` and `WRITE_FAILURES_THAT_ALARM`; the
       FloorKeeper's and the BarKeeper's `LOCK_TIMEOUT_SECONDS`; the WavDeck's end pause; the TerminalPort's `write_timeout=10` and
       `_READ_SLICE_SECONDS`;
@@ -478,6 +479,34 @@ item 15, and 01 to 03 are records now.
       three others test (D11.2); "report" in test names, which is plain English (D11.3); free strings where an Enum would do (D12.1); a
       pyserial error matched by its name (D12.3); "selector" and other old words (D12.4); machine names in comments (D12.5); setting
       names without their unit (D6.5); comments that state a value (D6.6).
+
+- [ ] **16. Hidden values are still in the code, against the config rule** (raised by Wes, 2026-12-28). *Principle (CLAUDE.md, a hard
+  rule):* "no hard-coded, user-inaccessible values in code. A hidden value is a hidden design decision." Found when the microphone's gain
+  turned out to be set by nothing in the Printer: the comment in `config/pom.toml` said "startup sets it", but ALSA's own state file on the
+  Pi kept it (24 of 30, raised to 26 by hand on 2026-12-28), out of sight of the config and the repo. A grep on 2026-12-28 for upper-case
+  constants found the ones below; inline literals (such as 14.13's `check_seconds + 1.0`) are not caught by that grep, so each module is
+  also read for them as it is worked. One module at a time, each with Wes's go: the value moves to `config/pom.toml` with a comment, the
+  constant goes, the setting gets its four tests.
+  - [ ] **16.1 The microphone's gain** (in ALSA's state file, not the config): being moved to `[listening]` in decibels (2026-12-28).
+  - [ ] **16.2 Everything in 14.14** (timings, the RollingCutter's four, what the models are sent, the filler list, the draw cap, the
+    circulation weight, the log's size and backups).
+  - [ ] **16.3 The fallback scorer's weights** (`fallback_scorer.py:45-55`): `DEFAULT_BASE`, `PER_CONTENT_WORD`, `CONTENT_WORDS_COUNTED`,
+    `PER_NAME`, `NAMES_COUNTED`, `PER_NUMBER`, `NUMBERS_COUNTED`, `QUESTION_BONUS`, `CEILING`: they decide every score while the scorer's
+    model is down.
+  - [ ] **16.4 The scorer's explain call** (`scorer_model_client.py:64-66`): `DEFAULT_EXPLAIN_TIMEOUT`, `EXPLAIN_MAX_TOKENS`, and the warm-up
+    line `WARM_UP_CLIP`.
+  - [ ] **16.5 The config module's own two** (`config.py:48-50`): `MIN_PRINTING_LINE_WIDTH` (a narrower line falls back to the default
+    paper) and `_CHARACTERS_PER_TOKEN` (used to work out how long the longest portent takes to print).
+  - [ ] **16.6 Word lists that change what is heard and printed**: the TakeCutter's `_ABBREVIATIONS` (where a sentence ends), the
+    WordTagger's `_FALLBACK_STOPWORDS` and `_NUMBER_WORDS`, the endings' `DANGLING_WORDS` and `CLOSING_MARKS`, and the PortentFormatter's
+    `_SUBSTITUTES` and `_COMPOSED_STAND_INS` (what is typed in place of a character the terminal cannot print).
+  - [ ] **16.7 The microphone's stop wait and default device** (`mic_deck.py:33-34`, `_STOP_WAIT`, `DEFAULT_DEVICE`; the stop wait goes with
+    item 6's join waits).
+  - [ ] **16.8 Words the monitoring page shows**: the turn page's "Came from" labels (`monitor_site.py`, `_CAME_FROM`, added 2026-12-26),
+    with the page's other wording if Wes wants page text in the config.
+  - **Left in the code, as facts rather than settings** (Wes to confirm): the sound format (`audio_format.py`: 16 kHz, 2 bytes, 30 ms frames,
+    which whisper and the voice detector require); the servers' API paths and status codes (`/inference`, `/health`, 503); the names of
+    states, rulings, outcomes and kinds (the vocabulary words); the lists of allowed setting values in `defaults.py`; the stream's start at 0.
 
 ## Small, real bugs (not design problems)
 

@@ -140,6 +140,40 @@ class TestTheWiring:
         assert [a for a in asked if a[0] == "resolve"] == [("resolve", "auto")] * 2   # asked about the setting, once for each room
         assert opened == [("found-2", 3.0), ("found-3", 3.0)]                        # the deck gets what the finder answered, not the setting
 
+    def test_the_gain_is_set_from_the_settings_for_the_found_microphone_before_each_deck_opens(self, tmp_path, monkeypatch):
+        events = []
+
+        class StandInFinder:
+            def __init__(self, listening, bookkeeper=None):
+                pass
+
+            found = True
+
+            def resolve(self, device):
+                return "plughw:CARD=Found,DEV=0"
+
+        class StandInSetter:
+            def __init__(self, listening, bookkeeper=None):
+                events.append(("made", listening.microphone_gain_db))
+
+            def set_for(self, device):
+                events.append(("gain", device))
+                return False                                  # a failure only warns: the deck still opens
+
+        class StandInDeck:
+            def __init__(self, device, listening, heard=None, bookkeeper=None):
+                events.append(("deck", device))
+
+        monkeypatch.setattr(builder_module, "CaptureCardFinder", StandInFinder)
+        monkeypatch.setattr(builder_module, "MicrophoneGainSetter", StandInSetter)
+        monkeypatch.setattr(builder_module, "MicDeck", StandInDeck)
+        b = builder(tmp_path, '[listening]\nmicrophone_gain_db = 30\n[terminal]\nmode = "none"\n')
+        b.printer
+        b.make_room()
+        b.make_room()
+        assert events == [("made", 30.0), ("gain", "plughw:CARD=Found,DEV=0"), ("deck", "plughw:CARD=Found,DEV=0"),
+                          ("gain", "plughw:CARD=Found,DEV=0"), ("deck", "plughw:CARD=Found,DEV=0")]
+
     def test_sound_arriving_from_the_microphone_posts_the_mic_light_to_the_board(self, tmp_path, monkeypatch):
         decks = []
 

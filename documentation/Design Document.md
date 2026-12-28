@@ -117,7 +117,7 @@ Green-bar continuous fanfold, chosen for authenticity and easy handling. Frictio
 
 - Audio-Technica ATR4697-USB: an omnidirectional boundary mic, wired (USB-C), plugged straight into the Pi. No audio HAT.
 - It must sit on its own surface, not the typewriter stand, because a boundary mic hears the surface it is mounted on.
-- Capture gain 24 of 30 with the hardware auto-gain off (tested 2026-10-23: normal speech averaged -33 to -27 dB, and a yell peaked near -3 dB at gain 26, so 24 leaves about 5.7 dB of headroom). The gain survived a clean reboot (observed 2026-11-03: ALSA saves and restores the mixer state). A start-up step to check it and set it from config is planned. Level normalization per utterance, before whisper, is the part that adapts to the room.
+- Capture gain 24 of 30 with the hardware auto-gain off (tested 2026-10-23: normal speech averaged -33 to -27 dB, and a yell peaked near -3 dB at gain 26, so 24 leaves about 5.7 dB of headroom). The gain survived a clean reboot (observed 2026-11-03: ALSA saves and restores the mixer state). Since 2026-12-28 it is set from config, in decibels (`[listening] microphone_gain_db`), each time listening starts, by the MicrophoneGainSetter; it was raised then to 27 dB (26 of 30) when a dictating voice reached whisper at about -51 dBFS, which brings back the yell's risk of clipping that 24 was chosen to avoid. Level normalization per utterance, before whisper, is the part that adapts to the room.
 - (open) Placement and cable routing, pending the idle-noise test with the Wheelwriter. Wireless if the cable becomes a problem.
 
 ## Platform and deployment

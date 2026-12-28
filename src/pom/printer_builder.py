@@ -34,7 +34,7 @@ from pom.config import Config
 from pom.keyboard import TypedLineScorer
 from pom.library import Bibliomancer, Catalog, Circulation
 from pom.modelcomms import ModelComms
-from pom.listening import CaptureCardFinder, TranscriptionPipeline, MacMicDeck, MicDeck, TakeCutter, WavDeck, WhisperModelClient
+from pom.listening import CaptureCardFinder, TranscriptionPipeline, MacMicDeck, MicDeck, MicrophoneGainSetter, TakeCutter, WavDeck, WhisperModelClient
 from pom.monitor import ChartNotebook, MonitorSite, MonitorStatus, ServicePoller, StatusBoard, TurnHistory, silence_shape
 from pom.vocabulary import MonitorLight
 from pom.printing import ConsoleTerminal, PortentFormatter, TerminalPort, TerminalPortFinder
@@ -245,6 +245,11 @@ class PrinterBuilder:
         """Turns `auto` into the microphone's card, looked up again at each start of listening."""
         return CaptureCardFinder(self.config.listening, bookkeeper=self.bookkeeper)
 
+    @cached_property
+    def gain_setter(self) -> MicrophoneGainSetter:
+        """Sets the microphone's gain from `[listening] microphone_gain_db`, each time a microphone deck is made."""
+        return MicrophoneGainSetter(self.config.listening, bookkeeper=self.bookkeeper)
+
     def sound_arrived(self) -> None:
         """What the microphone calls as sound arrives: its light on the board is up."""
         self.board.post("mic", MonitorLight.UP)
@@ -259,6 +264,7 @@ class PrinterBuilder:
         device = self.card_finder.resolve(listening.device)
         if not self.card_finder.found:
             raise NoSoundSource("no sound card was found")       # the finder has logged it; arecord is not started for a card that is not there
+        self.gain_setter.set_for(device)                   # each time, so a replugged microphone gets its gain back; a failure only warns
         return MicDeck(device, listening=listening, heard=self.sound_arrived, bookkeeper=self.bookkeeper)
 
     def make_room(self):

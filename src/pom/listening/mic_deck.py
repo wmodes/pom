@@ -16,7 +16,7 @@ Design decisions, and why:
   * The program that is run is a setting (`arecord`), so tests can use a stand-in; the capture format is fixed at
     what whisper takes (see audio_format).
   * Nothing that was heard is ever kept or logged: the audio lives in the buffer until it is taken.
-  * The capture gain is not set here. It resets on every reboot, so setting it is a startup duty.
+  * The capture gain is not set here: the MicrophoneGainSetter sets it (`[listening] microphone_gain_db`) just before each deck is made.
 """
 import queue
 import shutil

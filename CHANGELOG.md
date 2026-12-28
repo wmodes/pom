@@ -9,6 +9,16 @@ released yet, so everything is under Unreleased. Update this file in the same co
 
 ### Added
 
+- **The microphone's gain is a setting, in decibels** (2026-12-28, Wes). `[listening] microphone_gain_db` (27), set by the new
+  MicrophoneGainSetter with `amixer sset <control> <n>dB capture` on the card the microphone opens, each time listening starts, so a
+  replugged microphone gets it back too. With it, `microphone_gain_control` ("Mic") and `microphone_gain_timeout_seconds` (5). A missing
+  amixer, an unknown card or control, or an amixer that hangs is a warning, and the microphone opens at the gain it has. Until now the
+  gain was kept by ALSA's own state file on the Pi, out of the config, and the comment in pom.toml wrongly said startup set it. Raised
+  that day from 24 of 30 (+24 dB) to 26 (+27 dB), when a dictating voice reached whisper at about -51 dBFS; the Design Document's 2026-10-23
+  test found a yell near -3 dBFS at 26, so loud voices may clip. (`amixer cset` was tried first and reads "27dB" as step 27; checked on
+  pom1.) Design Audit 04 item 16 lists the hidden values still in the code; this is 16.1. Tests: the setter, the settings, the shipped
+  config and the PrinterBuilder; 21 mutants, one equivalent survivor (`if card` for `if card is not None`: a card is never empty text).
+
 - **A turn's page says where its hinge came from** (2026-12-26, Wes). A "Came from" row after "Scores in the window": "the keyboard",
   "the room: speech", "the room: lyrics" or "the room: room tone" ("unknown" if the turn did not say). The 2026-12-24 garbage hinges came in
   on the typewriter's cable, and nothing on their pages said so: the turn record never kept the attempt's kind. Now `TurnRecord.kind` holds

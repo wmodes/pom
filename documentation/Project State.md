@@ -267,8 +267,9 @@ Dated, kept short. Anything marked *superseded* is here for the reasoning, not a
   `ScorerWarmer` sends it one throwaway request once the server is up. Whisper output on a quiet room needs a filter for
   non-speech tags and phantom repeats.
 - **The microphone** (ATR4697-USB on the Pi, 2026-10-23): records quietly; capture gain **24 of 30** with hardware
-  auto-gain off (a yell at gain 26 peaked near -3 dB). It survived a clean reboot on the Pi (ALSA restores the mixer state, 2026-11-03),
-  but a start-up check that sets and verifies it (a config setting) is still to be built.
+  auto-gain off (a yell at gain 26 peaked near -3 dB). It survived a clean reboot on the Pi (ALSA restores the mixer state, 2026-11-03).
+  Since 2026-12-28 the gain is `[listening] microphone_gain_db`, in decibels, set by the MicrophoneGainSetter each time listening starts;
+  it is 27 dB (26 of 30), raised from 24 of 30 that day when a dictating voice reached whisper at about -51 dBFS.
 - **The Printer reacts to what it hears, not only conversation** (Wes, 2026-10-23): the Transcriber strips the music
   symbol and keeps lyric words, which are scored. **Whisper's bracketed room tone** such as "(dog barks)" are never
   scored (a hallucinated "(gunshot)" scored 8.0); they are kept as a short list of recent sounds to give the oracle model
@@ -330,7 +331,7 @@ Open around them: the unmoved hard-coded values (next step 6). The chart now dra
    - *Affects what the Printer does:* the clip filter's filler-word list (`WordTagger.DEFAULT_FILLERS`); the fallback scorer's whole heuristic (`fallback_scorer.py`: base, 0.35 per content word, 0.8 per name, 0.4 per number, 0.4 question bonus, a ceiling of 5, with counts); the scorer request's `temperature 0`, `top_logprobs 20`, `max_tokens 1`; the turn taker's `WRITE_FAILURES_THAT_ALARM = 3` and `DEFAULT_WRITE_ATTEMPT_SECONDS = 240` (a copy of `[oracle] timeout`, so they can drift apart); the `+ 1.0` second added to `check_seconds` for the boot slip's ears-shut wait; the whisper client's `PING_TIMEOUT = 5`; log rotation (`log_setup.py`: 1,000,000 bytes, 3 backups).
    - *Monitor: all moved (2026-11-08).* The turn history's limit is `[monitor] history_max_turns` (was `DEFAULT_MAX_RECORDS = 500`) and the page's hinge snippet is `[monitor] hinge_snippet_chars` (was `SNIPPET_CHARS = 90`), joining `poll_seconds` and `chart_notebook_max_entries`. What is left in the monitor modules is only the fallbacks for a missing or bad setting.
    - *Internal safety timeouts and structure, to decide:* the BarKeeper's and FloorKeeper's `LOCK_TIMEOUT_SECONDS = 5`, `JOIN_SECONDS = 5`, the turn taker's `BEAT_SECONDS = 5`, `PRINT_TRIES_BETWEEN_LOG_LINES = 6`, the keyboard watcher's polls, the terminal port's 0.1 s read slice; `MINIMUM_MIN_SCORES = 2`; the audio format (16 kHz, 16-bit, 30 ms frames, which whisper fixes); the 0 to 9 score scale, which is repeated in the moving-average bar and the scorer's prompt (and now has its own `[chart] score_max`).
-   - *Not built yet, must be config when it is:* the microphone gain the start-up runner is to set (24 of 30 on the ATR4697-USB is only in a description string so far).
+   - *Built 2026-12-28:* the microphone gain is `[listening] microphone_gain_db` (Design Audit 04 item 16.1). The rest of the hidden values are item 16.
    (The monitor's tile and chart were live-only-on-an-attempt; fixed 2026-11-07, see Problem 2 above.)
 
 7. Later: the curated hinge pairs, Track B if wanted.

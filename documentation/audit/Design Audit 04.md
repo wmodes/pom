@@ -487,7 +487,8 @@ item 15, and 01 to 03 are records now.
   constants found the ones below; inline literals (such as 14.13's `check_seconds + 1.0`) are not caught by that grep, so each module is
   also read for them as it is worked. One module at a time, each with Wes's go: the value moves to `config/pom.toml` with a comment, the
   constant goes, the setting gets its four tests.
-  - [ ] **16.1 The microphone's gain** (in ALSA's state file, not the config): being moved to `[listening]` in decibels (2026-12-28).
+  - [x] **16.1 The microphone's gain** — **done 2026-12-28**: `[listening] microphone_gain_db` (27), `microphone_gain_control` ("Mic") and
+    `microphone_gain_timeout_seconds` (5), set by the MicrophoneGainSetter with `amixer sset` each time a microphone deck is made (see CHANGELOG).
   - [ ] **16.2 Everything in 14.14** (timings, the RollingCutter's four, what the models are sent, the filler list, the draw cap, the
     circulation weight, the log's size and backups).
   - [ ] **16.3 The fallback scorer's weights** (`fallback_scorer.py:45-55`): `DEFAULT_BASE`, `PER_CONTENT_WORD`, `CONTENT_WORDS_COUNTED`,

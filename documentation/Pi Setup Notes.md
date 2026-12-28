@@ -251,7 +251,7 @@ service lights stayed green. The microphone is open (`arecord -D plughw:0,0`). *
 command) all three servers were answering within about 90 s (a cold load from the SD card), the Printer had started first and logged "scorer NOT answering, oracle
 NOT answering" and then saw them come up, the monitor's lights were green, 7.1 GB was available, and the journal had kept the previous boot (`journalctl --list-boots`).
 The microphone gain was still 24 of 30 with auto gain off: ALSA saves the mixer state at shutdown and restores it at boot, so it does not reset on a clean reboot
-(the start-up step stays as a check that sets it if it differs). Not yet tried: the typewriter, and a real voice.
+(since 2026-12-28 the Printer sets it from `[listening] microphone_gain_db` each time listening starts). Not yet tried: the typewriter, and a real voice.
 
 ## Remote access (Tailscale)
 

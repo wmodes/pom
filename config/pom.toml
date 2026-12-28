@@ -288,7 +288,7 @@ average_floor_fraction = 0.05
 
 # These are the numbers of the combination that worked in the room: whisper base.en with its voice detection at 0.5,
 # a whisper run every 5 seconds on a rolling buffer. A test pins them, so a change here is noticed. Change one at a
-# time. (The microphone's capture gain, 24 of 30, is not here: it resets on every reboot, so startup sets it.)
+# time. The microphone's capture gain is here too (microphone_gain_db), and is set each time listening starts.
 [listening]
 
 # Where the whisper-server answers, and how long to wait for one transcription, in seconds.
@@ -304,6 +304,17 @@ device = "auto"
 # How many seconds to wait for `arecord -l` when device is "auto" (above 0). Up: a slow sound system is waited for. Down: a stuck listing is
 # given up on sooner; the Printer then cannot hear until the next start-of-listening try, a few seconds later.
 device_lookup_seconds = 5
+# The microphone's capture gain, in decibels (any number), set with amixer each time listening starts, so an unplugged and replugged
+# microphone gets it back too. The card uses its nearest step and keeps within its own range (the ATR4697-USB: -12 to +33 dB in steps of
+# 1.5). Up: a quiet or distant voice reaches whisper. Too high and loud speech clips. Down: the reverse; too low and whisper hears an
+# empty room while people talk.
+microphone_gain_db = 27
+# The name of the card's control that sets that gain, as `amixer scontrols` lists it ("Mic" on the ATR4697-USB). Another microphone may
+# call it something else; a name the card does not have is a warning, and the gain stays as it was.
+microphone_gain_control = "Mic"
+# How many seconds amixer may take to set the gain (above 0). Up: a slow sound system is waited for. Down: a stuck amixer is given up on
+# sooner, and the microphone opens at whatever gain it already has.
+microphone_gain_timeout_seconds = 5
 # How many seconds of sound are held for the microphone while whisper and the scorer work (above 0). If the Printer falls that far
 # behind, the oldest sound is dropped. Up: a busy stretch is heard late instead of lost, and caught up afterwards (about 32 kB a second).
 # Down: less sound held; a round whose whisper request and scoring together outlast it loses the overrun (seen twice in 18 minutes at

@@ -246,6 +246,10 @@ class ListeningSettings:
             listing is given up on sooner (the keyword is then handed to arecord, which fails, and the lookup is tried again at the next start).
         skip_repeats: True (the default) drops a segment whose words are identical to the previous segment's, and room tone identical to the
             previous room tone; False hands every segment on as whisper wrote it.
+        microphone_gain_db: The microphone's capture gain in decibels, any number, set each time listening starts (the card uses its nearest
+            step and keeps within its own range). Up: a quiet or distant voice reaches whisper; too high and loud speech clips. Down: the reverse.
+        microphone_gain_control: The name of the card's control that sets the gain, as `amixer scontrols` lists it, text with something in it.
+        microphone_gain_timeout_seconds: How long amixer may take to set the gain, above 0, before it is given up on (the gain then stays as it was).
     """
     whisper_url: str = setting("http://127.0.0.1:8110", web_address())
     whisper_timeout: float = setting(180.0, above_zero())
@@ -262,6 +266,9 @@ class ListeningSettings:
     max_clip_words: int = setting(40, whole_at_least(1))
     device_lookup_seconds: float = setting(5.0, above_zero())
     skip_repeats: bool = setting(True, flag())
+    microphone_gain_db: float = setting(27.0, any_number())
+    microphone_gain_control: str = setting("Mic", nonblank_text())
+    microphone_gain_timeout_seconds: float = setting(5.0, above_zero())
 
 
 @dataclass(frozen=True)

@@ -907,7 +907,11 @@ def test_the_smallest_allowed_listening_values_are_accepted(tmp_path):
     ("room_tone_memory", "0"), ("room_tone_memory", "-1"), ("room_tone_memory", "2.5"), ("room_tone_memory", '"6"'),
     ("room_tone_memory", "true"),
     ("score_room_tone", "5"), ("score_room_tone", '"maybe"'), ("score_room_tone", "[true]"),
-    ("skip_repeats", "5"), ("skip_repeats", '"maybe"'), ("skip_repeats", "[false]")])
+    ("skip_repeats", "5"), ("skip_repeats", '"maybe"'), ("skip_repeats", "[false]"),
+    ("microphone_gain_db", '"27"'), ("microphone_gain_db", "true"), ("microphone_gain_db", "inf"), ("microphone_gain_db", "nan"),
+    ("microphone_gain_control", '""'), ("microphone_gain_control", '"  "'), ("microphone_gain_control", "5"),
+    ("microphone_gain_timeout_seconds", "0"), ("microphone_gain_timeout_seconds", "-1"), ("microphone_gain_timeout_seconds", '"5"'),
+    ("microphone_gain_timeout_seconds", "true")])
 def test_a_bad_listening_value_means_the_default_with_a_warning(tmp_path, key, value):
     config = Config.load(write(tmp_path, f"[listening]\n{key} = {value}\n"), environ={})
     assert config.listening == ListeningSettings()
@@ -947,6 +951,24 @@ def test_the_shipped_config_finds_the_microphone_by_itself_and_says_how_long_to_
     path = Path(__file__).parent.parent / "config" / "pom.toml"
     written = tomllib.loads(path.read_text(encoding="utf-8"))["listening"]
     assert written["device"] == "auto" and written["device_lookup_seconds"] == 5
+
+
+def test_the_microphone_gain_settings_are_read_and_have_their_defaults(tmp_path):
+    assert (ListeningSettings().microphone_gain_db, ListeningSettings().microphone_gain_control,
+            ListeningSettings().microphone_gain_timeout_seconds) == (27.0, "Mic", 5.0)
+    text = '[listening]\nmicrophone_gain_db = -6.5\nmicrophone_gain_control = "Capture"\nmicrophone_gain_timeout_seconds = 2\n'
+    config = Config.load(write(tmp_path, text), environ={})
+    listening = config.listening
+    assert (listening.microphone_gain_db, listening.microphone_gain_control, listening.microphone_gain_timeout_seconds) == (-6.5, "Capture", 2.0)
+    assert config.problems.ok
+
+
+def test_the_shipped_config_sets_the_microphone_gain_in_decibels():
+    """The gain is written in the file (Design Audit 04 item 16.1), not left to ALSA's state file or the code's fallback."""
+    import tomllib
+    path = Path(__file__).parent.parent / "config" / "pom.toml"
+    written = tomllib.loads(path.read_text(encoding="utf-8"))["listening"]
+    assert (written["microphone_gain_db"], written["microphone_gain_control"], written["microphone_gain_timeout_seconds"]) == (27, "Mic", 5)
 
 
 def test_the_shipped_config_finds_the_terminal_by_itself():
